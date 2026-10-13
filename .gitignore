@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Caches, logs, coverage
+.vite/
+coverage/
+*.log
+*.tsbuildinfo
+
+# Evaluation data can contain real mail: only synthetic datasets are committed
+eval/datasets/*
+!eval/datasets/.gitkeep
+!eval/datasets/*.synthetic.jsonl
+eval/reports/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
