@@ -111,7 +111,7 @@ export interface RulesDecision {
   messageId: string;
   receivedAt: string;
   priority: Priority;
-  /** 0–100, same bands as Jev scores. */
+  /** 0â€“100, same bands as Jev scores. */
   score: number;
   senderRelationship: SenderRelationship;
   recipientRole: RecipientRole;
