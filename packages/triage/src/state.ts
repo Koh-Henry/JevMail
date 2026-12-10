@@ -41,7 +41,7 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/g;
 const EMAIL_ADDRESS = /[^\s<>()[\]@,;:"]+@[^\s<>()[\]@,;:"]+\.[^\s<>()[\]@,;:"]+/g;
 
 /** Truncates to `max` UTF-16 code units without splitting a surrogate pair. */
-function truncate(text: string, max: number): string {
+export function truncateText(text: string, max: number): string {
   if (text.length <= max) return text;
   const cut = text.slice(0, max);
   const last = cut.charCodeAt(cut.length - 1);
@@ -51,13 +51,13 @@ function truncate(text: string, max: number): string {
 /** Replaces control characters, redacts email addresses, then truncates. */
 function sanitize(text: string, max: number): string {
   const cleaned = text.replace(CONTROL_CHARS, ' ').replace(EMAIL_ADDRESS, REDACTED_ADDRESS);
-  return truncate(cleaned, max);
+  return truncateText(cleaned, max);
 }
 
 function displayName(name: string): string | null {
   const cleaned = name.replace(CONTROL_CHARS, ' ').trim();
   if (!cleaned || cleaned.includes('@')) return null;
-  return truncate(cleaned, MAX_SENDER_NAME_LENGTH);
+  return truncateText(cleaned, MAX_SENDER_NAME_LENGTH);
 }
 
 export function buildJevState(message: MessageSummary, ctx: TriageContext): JevState {
