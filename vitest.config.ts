@@ -20,6 +20,13 @@ export default defineConfig({
       },
       {
         test: {
+          name: 'mcp',
+          include: ['apps/mcp/test/**/*.test.ts'],
+          environment: 'node',
+        },
+      },
+      {
+        test: {
           name: 'addin',
           include: ['apps/addin/test/**/*.test.{ts,tsx}'],
           environment: 'happy-dom',
