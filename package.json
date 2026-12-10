@@ -39,7 +39,9 @@
     "certs:install": "office-addin-dev-certs install",
     "certs:verify": "office-addin-dev-certs verify",
     "manifest:validate": "office-addin-manifest validate manifest/manifest.xml",
-    "manifest:build": "node scripts/build-manifest.ts"
+    "manifest:build": "node scripts/build-manifest.ts",
+    "build:mcp": "node scripts/build-mcp.ts",
+    "smoke:mcp": "node scripts/smoke-mcp.ts"
   },
   "dependencies": {
     "@azure/msal-node": "^7.2.4",
