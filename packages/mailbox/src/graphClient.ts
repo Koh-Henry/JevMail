@@ -15,11 +15,13 @@ const DEFAULT_RETRY_MS = 1000;
 
 export interface GraphClient {
   /** Parsed JSON body, or null on 404. Accepts a relative path or an @odata.nextLink. */
-  get<T>(path: string): Promise<T | null>;
+  get<T>(path: string, options?: { bodyAsText?: boolean }): Promise<T | null>;
   /** False on 404. */
   patch(path: string, body: unknown): Promise<boolean>;
   /** 'conflict' on 409 (for example a name that already exists), 'not_found' on 404. */
   post(path: string, body: unknown): Promise<'created' | 'conflict' | 'not_found'>;
+  /** Parsed JSON body of a successful POST, or null on 404. */
+  postJson<T>(path: string, body: unknown): Promise<T | null>;
 }
 
 export interface GraphClientOptions {
@@ -55,6 +57,15 @@ function retryAfterMs(header: string | null, now: number): number | null {
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+async function parseJson<T>(response: Response | null): Promise<T | null> {
+  if (!response) return null;
+  try {
+    return (await response.json()) as T;
+  } catch {
+    throw graphError();
+  }
+}
+
 export function createGraphClient(options: GraphClientOptions): GraphClient {
   const { getToken, maxConcurrent = 4, sleep = defaultSleep } = options;
   const fetchFn = options.fetch ?? fetch;
@@ -64,13 +75,16 @@ export function createGraphClient(options: GraphClientOptions): GraphClient {
     method: 'GET' | 'PATCH' | 'POST',
     path: string,
     body?: unknown,
+    bodyAsText = false,
   ): Promise<Response | null> {
     const url = resolveGraphUrl(path);
     const token = await getToken();
     const headers: Record<string, string> = {
       authorization: `Bearer ${token}`,
       accept: 'application/json',
-      prefer: 'IdType="ImmutableId"',
+      prefer: bodyAsText
+        ? 'IdType="ImmutableId", outlook.body-content-type="text"'
+        : 'IdType="ImmutableId"',
     };
     if (body !== undefined) headers['content-type'] = 'application/json';
 
@@ -103,19 +117,19 @@ export function createGraphClient(options: GraphClientOptions): GraphClient {
   }
 
   return {
-    async get<T>(path: string) {
-      const response = await send('GET', path);
-      if (!response) return null;
-      try {
-        return (await response.json()) as T;
-      } catch {
-        throw graphError();
-      }
+    async get<T>(path: string, options?: { bodyAsText?: boolean }) {
+      return parseJson<T>(await send('GET', path, undefined, options?.bodyAsText));
     },
     async patch(path, body) {
       const response = await send('PATCH', path, body);
       await response?.body?.cancel();
       return response !== null;
+    },
+    async postJson<T>(path: string, body: unknown) {
+      const response = await send('POST', path, body);
+      // A 409 is not a result here: there is nothing to parse.
+      if (response?.status === 409) throw graphError();
+      return parseJson<T>(response);
     },
     async post(path, body) {
       const response = await send('POST', path, body);

@@ -11,4 +11,13 @@ export {
   type GraphClientOptions,
   resolveGraphUrl,
 } from './graphClient.ts';
-export type { MailboxProfile, MailboxProvider } from './types.ts';
+export type {
+  AttachmentInfo,
+  AttachmentKind,
+  AttachmentResult,
+  FullMessage,
+  MailboxProfile,
+  MailboxProvider,
+  Person,
+  ReplyDraft,
+} from './types.ts';

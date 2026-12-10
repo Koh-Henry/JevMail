@@ -5,7 +5,7 @@
 import type { MessageSummary, SenderImportance, SentItem } from '#triage';
 import { MailboxError } from './errors.ts';
 import type { GraphClient } from './graphClient.ts';
-import type { MailboxProvider } from './types.ts';
+import type { AttachmentInfo, AttachmentKind, MailboxProvider, Person } from './types.ts';
 
 interface GraphEmailAddress {
   emailAddress?: { name?: string | null; address?: string | null } | null;
@@ -82,6 +82,35 @@ export function toMessageSummary(m: GraphMessage): MessageSummary {
     categories: m.categories ?? [],
   };
 }
+
+const toPeople = (list: GraphEmailAddress[] | null | undefined): Person[] =>
+  (list ?? []).flatMap((r) =>
+    r.emailAddress?.address
+      ? [{ name: r.emailAddress.name ?? '', address: r.emailAddress.address }]
+      : [],
+  );
+
+interface GraphAttachment {
+  '@odata.type'?: string;
+  id: string;
+  name?: string | null;
+  contentType?: string | null;
+  size?: number | null;
+  isInline?: boolean | null;
+  contentBytes?: string | null;
+}
+
+const ATTACHMENT_KINDS: Record<string, AttachmentKind> = {
+  '#microsoft.graph.fileAttachment': 'file',
+  '#microsoft.graph.itemAttachment': 'item',
+  '#microsoft.graph.referenceAttachment': 'reference',
+};
+
+const attachmentKind = (a: GraphAttachment): AttachmentKind | null =>
+  ATTACHMENT_KINDS[a['@odata.type'] ?? ''] ?? null;
+
+/** Guards against a nextLink loop when listing a message's attachments. */
+const MAX_ATTACHMENT_PAGES = 5;
 
 const graphError = () => new MailboxError('graph_error', 'Microsoft Graph request failed');
 
@@ -162,6 +191,91 @@ export function createGraphMailbox(
       const body: Record<string, unknown> = { categories: [...categories] };
       if (flag) body.flag = { flagStatus: 'flagged' };
       return client.patch(messagePath(messageId), body);
+    },
+
+    async getMessage(messageId) {
+      const m = await client.get<{
+        id: string;
+        subject?: string | null;
+        from?: GraphEmailAddress | null;
+        toRecipients?: GraphEmailAddress[] | null;
+        ccRecipients?: GraphEmailAddress[] | null;
+        receivedDateTime: string;
+        body?: { content?: string | null } | null;
+        uniqueBody?: { content?: string | null } | null;
+        hasAttachments?: boolean | null;
+      }>(
+        `${messagePath(messageId)}?${odataQuery({
+          $select:
+            'id,subject,from,toRecipients,ccRecipients,receivedDateTime,body,uniqueBody,hasAttachments',
+        })}`,
+        { bodyAsText: true },
+      );
+      if (!m) return null;
+
+      const attachments: AttachmentInfo[] = [];
+      if (m.hasAttachments) {
+        let next: string | undefined = `${messagePath(messageId)}/attachments?${odataQuery({
+          $select: 'id,name,contentType,size,isInline',
+        })}`;
+        for (let page = 0; next && page < MAX_ATTACHMENT_PAGES; page++) {
+          const result: GraphPage<GraphAttachment> | null = await client.get(next);
+          if (!result) break;
+          for (const a of result.value) {
+            attachments.push({
+              id: a.id,
+              name: a.name ?? '',
+              contentType: a.contentType ?? '',
+              size: a.size ?? 0,
+              isInline: a.isInline ?? false,
+              kind: attachmentKind(a) ?? 'file',
+            });
+          }
+          next = result['@odata.nextLink'];
+        }
+      }
+
+      const unique = m.uniqueBody?.content ?? '';
+      return {
+        id: m.id,
+        subject: m.subject ?? '',
+        from: {
+          name: m.from?.emailAddress?.name ?? '',
+          address: m.from?.emailAddress?.address ?? '',
+        },
+        to: toPeople(m.toRecipients),
+        cc: toPeople(m.ccRecipients),
+        receivedAt: m.receivedDateTime,
+        body: unique.trim() ? unique : (m.body?.content ?? ''),
+        attachments,
+      };
+    },
+
+    async getAttachment(messageId, attachmentId, maxBytes) {
+      const path = `${messagePath(messageId)}/attachments/${encodeURIComponent(attachmentId)}`;
+      const meta = await client.get<GraphAttachment>(
+        `${path}?${odataQuery({ $select: 'id,name,contentType,size' })}`,
+      );
+      if (!meta) return null;
+      const info = {
+        name: meta.name ?? '',
+        contentType: meta.contentType ?? '',
+        size: meta.size ?? 0,
+      };
+      if (attachmentKind(meta) !== 'file') return { status: 'unsupported', ...info };
+      if (info.size > maxBytes) return { status: 'too_large', ...info };
+      const full = await client.get<GraphAttachment>(path);
+      if (!full) return null;
+      if (!full.contentBytes) throw graphError();
+      return { status: 'ok', ...info, contentBase64: full.contentBytes };
+    },
+
+    async createReplyDraft(messageId, comment) {
+      const draft = await client.postJson<{ id: string; webLink?: string | null }>(
+        `${messagePath(messageId)}/createReply`,
+        { comment },
+      );
+      return draft ? { id: draft.id, webLink: draft.webLink ?? null } : null;
     },
 
     async ensureMasterCategories(categories) {

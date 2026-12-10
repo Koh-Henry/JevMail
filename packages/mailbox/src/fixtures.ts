@@ -82,6 +82,7 @@ export function createFixtures(now: Date): Fixtures {
       bodyPreview:
         'Thanks for the numbers. One more question: can you confirm whether the pilot budget includes travel?',
       from: { name: 'Ana Costa', address: 'ana.costa@example.com' },
+      hasAttachments: true,
     }),
     message(240, {
       subject: 'Invoice INV-20431 for October',
