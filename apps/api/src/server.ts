@@ -2,15 +2,12 @@
 // API_HOST:API_PORT (loopback in development; TLS terminates at the platform in
 // production). Handles graceful shutdown.
 
+import { createMockJev, createTypeSafeJev, type JevClient } from '#jev';
+import { createDemoMailbox, createGraphClient, createGraphMailbox } from '#mailbox';
 import { type AppDeps, buildApp } from './app.ts';
 import { createOboTokenProvider, MAIL_SCOPES, SETTINGS_SCOPES } from './auth/obo.ts';
 import { createTokenVerifier } from './auth/verifyToken.ts';
 import { type Config, ConfigError, loadConfig } from './config.ts';
-import { createTypeSafeJev, type JevClient } from './jev/client.ts';
-import { createMockJev } from './jev/mock.ts';
-import { createDemoMailbox } from './mailbox/demo.ts';
-import { createGraphMailbox } from './mailbox/graph.ts';
-import { createGraphClient } from './mailbox/graphClient.ts';
 import { MissingBuildError } from './plugins/static.ts';
 
 function fail(message: string): never {

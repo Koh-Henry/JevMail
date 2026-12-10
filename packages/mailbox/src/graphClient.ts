@@ -2,8 +2,8 @@
 // a timeout per attempt, Retry-After handling for 429/503/504, and at most 4 concurrent
 // requests per client. Graph error text never reaches responses or logs.
 
-import { AppError } from '../lib/errors.ts';
-import { createLimiter } from '../lib/pool.ts';
+import { createLimiter } from '#common';
+import { MailboxError } from './errors.ts';
 
 export const GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
 export const GRAPH_TIMEOUT_MS = 15_000;
@@ -30,7 +30,7 @@ export interface GraphClientOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-const graphError = () => new AppError('graph_error', 502, 'Microsoft Graph request failed');
+const graphError = () => new MailboxError('graph_error', 'Microsoft Graph request failed');
 
 const BASE = new URL(GRAPH_BASE);
 

@@ -4,6 +4,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { ApiError, ErrorCode } from '#contracts';
+import { MailboxError } from '#mailbox';
 
 export class AppError extends Error {
   readonly code: ErrorCode;
@@ -47,6 +48,11 @@ function statusOf(error: unknown): number | undefined {
 export function errorHandler(error: unknown, request: FastifyRequest, reply: FastifyReply) {
   if (error instanceof AppError) {
     return send(reply, error.statusCode, error.code, error.message, error.retryAfterSeconds);
+  }
+  if (error instanceof MailboxError) {
+    return error.code === 'graph_error'
+      ? send(reply, 502, 'graph_error', error.message)
+      : send(reply, 501, 'internal_error', error.message);
   }
   if (error instanceof z.ZodError) {
     // Field paths only; issue messages can echo parts of the input.

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createGraphMailbox, type GraphMessage } from '../src/mailbox/graph.ts';
+import { MailboxError } from '../src/errors.ts';
+import { createGraphMailbox, type GraphMessage } from '../src/graph.ts';
 import {
   createGraphClient,
   GRAPH_BASE,
   type GraphClient,
   resolveGraphUrl,
-} from '../src/mailbox/graphClient.ts';
+} from '../src/graphClient.ts';
 
 interface Call {
   method: string;
@@ -83,10 +84,9 @@ describe('graph client', () => {
 
   it('gives up when Retry-After exceeds 30 seconds', async () => {
     const g = fakeGraph(() => json({}, 429, { 'retry-after': '120' }));
-    await expect(g.client.get('/me')).rejects.toMatchObject({
-      code: 'graph_error',
-      statusCode: 502,
-    });
+    const error = await g.client.get('/me').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(MailboxError);
+    expect(error).toMatchObject({ code: 'graph_error' });
     expect(g.calls).toHaveLength(1);
     expect(g.sleeps).toEqual([]);
   });
@@ -96,7 +96,8 @@ describe('graph client', () => {
       json({ error: { code: 'ErrorAccessDenied', message: 'Secret detail' } }, 500),
     );
     const error = (await g.client.get('/me').catch((e: unknown) => e)) as Error;
-    expect(error).toMatchObject({ code: 'graph_error', statusCode: 502 });
+    expect(error).toBeInstanceOf(MailboxError);
+    expect(error).toMatchObject({ code: 'graph_error' });
     expect(error.message).not.toContain('Secret');
     expect(g.calls).toHaveLength(1);
   });
@@ -268,6 +269,8 @@ describe('graph mailbox', () => {
 
   it('ensureMasterCategories is not implemented yet', async () => {
     const g = fakeGraph(() => json({}));
-    await expect(g.mailbox.ensureMasterCategories([])).rejects.toMatchObject({ statusCode: 501 });
+    await expect(g.mailbox.ensureMasterCategories([])).rejects.toMatchObject({
+      code: 'not_configured',
+    });
   });
 });

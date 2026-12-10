@@ -3,7 +3,7 @@
 // provisioning with a separate MailboxSettings.ReadWrite token.
 
 import type { MessageSummary, SenderImportance, SentItem } from '#triage';
-import { AppError } from '../lib/errors.ts';
+import { MailboxError } from './errors.ts';
 import type { GraphClient } from './graphClient.ts';
 import type { MailboxProvider } from './types.ts';
 
@@ -83,7 +83,7 @@ export function toMessageSummary(m: GraphMessage): MessageSummary {
   };
 }
 
-const graphError = () => new AppError('graph_error', 502, 'Microsoft Graph request failed');
+const graphError = () => new MailboxError('graph_error', 'Microsoft Graph request failed');
 
 async function required<T>(result: Promise<T | null>): Promise<T> {
   const value = await result;
@@ -166,7 +166,7 @@ export function createGraphMailbox(
 
     async ensureMasterCategories(categories) {
       if (!settingsClient) {
-        throw new AppError('internal_error', 501, 'Category provisioning is not configured');
+        throw new MailboxError('not_configured', 'Category provisioning is not configured');
       }
       const present = new Set<string>();
       let next: string | undefined = MASTER_CATEGORIES_PATH;

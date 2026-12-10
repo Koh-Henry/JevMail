@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ApiErrorSchema, ProvisionCategoriesResponseSchema } from '#contracts';
+import { createDemoMailbox } from '#mailbox';
 import { MANAGED_CATEGORIES } from '#triage';
 import { AppError } from '../src/lib/errors.ts';
-import { createDemoMailbox } from '../src/mailbox/demo.ts';
 import { makeApp, makeLiveApp, NOW, type TestApp } from './helpers.ts';
 
 let current: TestApp | undefined;

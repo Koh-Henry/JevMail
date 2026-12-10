@@ -3,12 +3,12 @@
 // fakes. Doesn't listen.
 
 import Fastify, { type FastifyInstance } from 'fastify';
+import type { JevClient } from '#jev';
 import type { TokenVerifier } from './auth/verifyToken.ts';
 import type { Config } from './config.ts';
-import type { JevClient } from './jev/client.ts';
 import { errorHandler, notFoundHandler } from './lib/errors.ts';
 import { loggerOptions } from './lib/logger.ts';
-import type { MailboxFactory } from './mailbox/types.ts';
+import type { MailboxFactory } from './mailboxFactory.ts';
 import { registerAuth } from './plugins/auth.ts';
 import { BODY_LIMIT_BYTES, registerSecurity } from './plugins/security.ts';
 import { registerStatic } from './plugins/static.ts';

@@ -2,7 +2,10 @@
 // decisions (#triage), with bounded concurrency, per-message error isolation, and
 // results sorted by score.
 
+import { mapPool } from '#common';
 import type { ScanMessageError, ScanResponse, TriageResult } from '#contracts';
+import type { JevClient } from '#jev';
+import type { MailboxProvider } from '#mailbox';
 import {
   buildJevState,
   type Decision,
@@ -12,9 +15,6 @@ import {
   rankDecisions,
   type TriageContext,
 } from '#triage';
-import type { JevClient } from '../jev/client.ts';
-import { mapPool } from '../lib/pool.ts';
-import type { MailboxProvider } from '../mailbox/types.ts';
 
 /** Upper bound on Sent Items read for reply detection. */
 export const SENT_ITEMS_CAP = 250;

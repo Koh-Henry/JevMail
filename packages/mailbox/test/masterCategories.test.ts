@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MANAGED_CATEGORIES } from '#triage';
-import { createGraphMailbox } from '../src/mailbox/graph.ts';
-import { createGraphClient, GRAPH_BASE } from '../src/mailbox/graphClient.ts';
+import { MailboxError } from '../src/errors.ts';
+import { createGraphMailbox } from '../src/graph.ts';
+import { createGraphClient, GRAPH_BASE } from '../src/graphClient.ts';
 
 interface Call {
   method: string;
@@ -94,10 +95,11 @@ describe('graph ensureMasterCategories', () => {
 
   it('maps a Graph failure to graph_error', async () => {
     const g = setup((call) => (call.method === 'POST' ? json({}, 500) : json({ value: [] })));
-    await expect(g.mailbox.ensureMasterCategories(MANAGED_CATEGORIES)).rejects.toMatchObject({
-      code: 'graph_error',
-      statusCode: 502,
-    });
+    const error = await g.mailbox
+      .ensureMasterCategories(MANAGED_CATEGORIES)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(MailboxError);
+    expect(error).toMatchObject({ code: 'graph_error' });
   });
 
   it('refuses to run without a settings client', async () => {
@@ -105,7 +107,7 @@ describe('graph ensureMasterCategories', () => {
       createGraphClient({ getToken: async () => 'mail', fetch: async () => json({}) }),
     );
     await expect(mailbox.ensureMasterCategories(MANAGED_CATEGORIES)).rejects.toMatchObject({
-      statusCode: 501,
+      code: 'not_configured',
     });
   });
 });

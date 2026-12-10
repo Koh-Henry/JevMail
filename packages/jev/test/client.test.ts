@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildJevState, JEV_QUESTIONS } from '#triage';
-import { createTypeSafeJev, JEV_PROCESS_CAP, type SystemOneClient } from '../src/jev/client.ts';
+import { createTypeSafeJev, JEV_PROCESS_CAP, type SystemOneClient } from '../src/client.ts';
 
 const ctx = { userAddress: 'me@contoso.com', vipSenders: [], now: '2026-10-13T12:00:00.000Z' };
 const state = buildJevState(

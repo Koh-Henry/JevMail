@@ -2,13 +2,13 @@
 // token verifier and config.
 
 import type { FastifyInstance } from 'fastify';
+import type { JevClient } from '#jev';
+import { createMockJev } from '#jev';
+import { createDemoMailbox, type DemoMailbox } from '#mailbox';
 import { buildApp } from '../src/app.ts';
 import type { TokenVerifier } from '../src/auth/verifyToken.ts';
 import { loadConfig } from '../src/config.ts';
-import type { JevClient } from '../src/jev/client.ts';
-import { createMockJev } from '../src/jev/mock.ts';
-import { createDemoMailbox, type DemoMailbox } from '../src/mailbox/demo.ts';
-import type { MailboxFactory } from '../src/mailbox/types.ts';
+import type { MailboxFactory } from '../src/mailboxFactory.ts';
 
 export const NOW = new Date('2026-10-13T12:00:00.000Z');
 

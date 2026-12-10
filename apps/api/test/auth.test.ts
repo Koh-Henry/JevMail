@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ApiErrorSchema, ScanResponseSchema } from '#contracts';
+import { createDemoMailbox } from '#mailbox';
 import type { TokenVerifier } from '../src/auth/verifyToken.ts';
 import { AppError } from '../src/lib/errors.ts';
-import { createDemoMailbox } from '../src/mailbox/demo.ts';
 import type { Identity } from '../src/plugins/auth.ts';
 import { makeLiveApp, NOW, type TestApp } from './helpers.ts';
 

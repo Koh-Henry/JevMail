@@ -3,7 +3,6 @@
 
 import type { ProvisionCategoriesResponse } from '#contracts';
 import type { ManagedCategory, MessageSummary, SentItem } from '#triage';
-import type { Identity } from '../plugins/auth.ts';
 
 export interface MailboxProfile {
   /** The signed-in user's own address. */
@@ -28,6 +27,3 @@ export interface MailboxProvider {
     categories: readonly ManagedCategory[],
   ): Promise<ProvisionCategoriesResponse>;
 }
-
-/** Builds the mailbox provider for one request's identity. */
-export type MailboxFactory = (identity: Identity) => MailboxProvider;

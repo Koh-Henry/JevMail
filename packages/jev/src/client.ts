@@ -3,8 +3,8 @@
 // concurrency cap. Records which model version answered.
 
 import { type SystemOneRequest, type SystemOneResult, TypeSafeClient } from '@typesafe-ai/sdk';
+import { createLimiter } from '#common';
 import { JEV_QUESTIONS, type JevAnswers, type JevState } from '#triage';
-import { createLimiter } from '../lib/pool.ts';
 
 export interface JevEvaluation {
   answers: JevAnswers;

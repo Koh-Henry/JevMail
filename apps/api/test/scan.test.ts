@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ApiErrorSchema, ScanResponseSchema } from '#contracts';
+import type { JevClient } from '#jev';
+import { createMockJev } from '#jev';
+import { createFixtures } from '#mailbox';
 import type { JevState } from '#triage';
-import type { JevClient } from '../src/jev/client.ts';
-import { createMockJev } from '../src/jev/mock.ts';
-import { createFixtures } from '../src/mailbox/fixtures.ts';
 import { makeApp, NOW, type TestApp } from './helpers.ts';
 
 let current: TestApp | undefined;
