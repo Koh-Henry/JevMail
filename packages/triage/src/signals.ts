@@ -30,10 +30,11 @@ export function isVip(address: string, vipSenders: readonly string[]): boolean {
 
 export function senderRelationship(
   message: Pick<MessageSummary, 'from'>,
-  ctx: Pick<TriageContext, 'userAddress' | 'vipSenders'>,
+  ctx: Pick<TriageContext, 'userAddress' | 'vipSenders' | 'personalAccount'>,
 ): SenderRelationship {
   const address = message.from.address;
   if (isVip(address, ctx.vipSenders)) return 'vip';
+  if (ctx.personalAccount) return 'external';
   const domain = domainOf(address);
   if (domain !== '' && domain === domainOf(ctx.userAddress)) return 'internal';
   return 'external';

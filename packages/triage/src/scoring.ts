@@ -126,13 +126,15 @@ export function decide(
   };
 }
 
-function receivedTime(decision: Decision): number {
+type Rankable = Pick<Decision, 'messageId' | 'receivedAt' | 'score'>;
+
+function receivedTime(decision: Rankable): number {
   const time = Date.parse(decision.receivedAt);
   return Number.isNaN(time) ? Number.NEGATIVE_INFINITY : time;
 }
 
 /** Score descending, then newest first, then by message ID so the order is stable. */
-export function rankDecisions(decisions: readonly Decision[]): Decision[] {
+export function rankDecisions<T extends Rankable>(decisions: readonly T[]): T[] {
   return [...decisions].sort((a, b) => {
     const byScore = b.score - a.score;
     if (byScore !== 0) return byScore;

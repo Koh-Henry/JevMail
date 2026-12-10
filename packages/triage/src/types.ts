@@ -16,6 +16,11 @@ export type EmailType = (typeof EMAIL_TYPES)[number];
 export const SENDER_RELATIONSHIPS = ['vip', 'internal', 'external'] as const;
 export type SenderRelationship = (typeof SENDER_RELATIONSHIPS)[number];
 
+export const SUGGESTED_ACTIONS = ['review', 'reply', 'task', 'read', 'none'] as const;
+export type SuggestedAction = (typeof SUGGESTED_ACTIONS)[number];
+export const RANKED_BY = ['jev', 'rules'] as const;
+export type RankedBy = (typeof RANKED_BY)[number];
+
 export type SenderImportance = 'low' | 'normal' | 'high';
 export type RecipientRole = 'to' | 'cc' | 'other';
 
@@ -55,6 +60,8 @@ export interface TriageContext {
   vipSenders: readonly string[];
   /** ISO 8601 evaluation time; the triage logic never reads the clock. */
   now: string;
+  /** Consumer mailbox (e.g. outlook.com): everyone shares a domain, so nobody is internal. */
+  personalAccount?: boolean;
 }
 
 export interface JevScoreAnswer {
@@ -97,4 +104,18 @@ export interface Decision {
   /** 0â€“1, Jev's review_requested answer. */
   reviewProbability: number;
   components: ScoreComponents;
+}
+
+/** The deterministic, rules-only counterpart of Decision, used when no Jev key is set. */
+export interface RulesDecision {
+  messageId: string;
+  receivedAt: string;
+  priority: Priority;
+  /** 0–100, same bands as Jev scores. */
+  score: number;
+  senderRelationship: SenderRelationship;
+  recipientRole: RecipientRole;
+  automated: boolean;
+  /** The user sent something in this conversation after the message arrived. */
+  replied: boolean;
 }

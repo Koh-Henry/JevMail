@@ -64,3 +64,26 @@ describe('isAutomatedSender', () => {
     },
   );
 });
+
+describe('senderRelationship on personal accounts', () => {
+  const personal = { userAddress: 'me@outlook.com', vipSenders: [] as string[] };
+  const sam = { from: { name: 'Sam', address: 'sam@outlook.com' } };
+
+  it('never reports internal when personalAccount is set', () => {
+    expect(senderRelationship(sam, { ...personal, personalAccount: true })).toBe('external');
+  });
+
+  it('reports internal without the flag', () => {
+    expect(senderRelationship(sam, personal)).toBe('internal');
+  });
+
+  it('still reports vip', () => {
+    expect(
+      senderRelationship(sam, {
+        ...personal,
+        vipSenders: ['sam@outlook.com'],
+        personalAccount: true,
+      }),
+    ).toBe('vip');
+  });
+});

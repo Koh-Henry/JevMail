@@ -7,6 +7,7 @@ import {
   needsReview,
   priorityForScore,
   QUESTION_SET_VERSION,
+  type RulesDecision,
   rankDecisions,
   WEIGHTS,
 } from '../src/index.ts';
@@ -202,5 +203,20 @@ describe('rankDecisions', () => {
     ];
     expect(rankDecisions(input).map((x) => x.messageId)).toEqual(['b', 'c', 'd', 'a']);
     expect(input.map((x) => x.messageId)).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+describe('rankDecisions with mixed decision kinds', () => {
+  it('orders Decision and RulesDecision objects together', () => {
+    const jev = { messageId: 'j', score: 50, receivedAt: '2026-10-13T08:00:00Z' } as Decision;
+    const rules = {
+      messageId: 'r',
+      score: 50,
+      receivedAt: '2026-10-13T09:00:00Z',
+    } as RulesDecision;
+    const top = { messageId: 't', score: 90, receivedAt: '2026-10-12T09:00:00Z' } as RulesDecision;
+    expect(
+      rankDecisions<Decision | RulesDecision>([jev, rules, top]).map((x) => x.messageId),
+    ).toEqual(['t', 'r', 'j']);
   });
 });
