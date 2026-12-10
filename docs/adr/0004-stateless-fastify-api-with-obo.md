@@ -87,3 +87,7 @@ The deciding factor is privacy: with Option A, the server alone holds Graph toke
 2. [ ] Implement `auth/verifyToken.ts` and `auth/obo.ts`, with tests for each rejection path.
 3. [ ] Configure helmet CSP for Office.js, Microsoft login and Outlook frame ancestors.
 4. [ ] Add a Dockerfile and deployment notes before the first hosted environment.
+
+## Amendment (2026-12-10)
+
+The MCP package (`dist/mcp`) is the one part with a build step, because Node doesn't strip types inside `node_modules`. The API still runs TypeScript directly. See [ADR-0006](0006-mcp-server-and-claude-plugin.md).

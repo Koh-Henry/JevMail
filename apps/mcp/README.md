@@ -1,8 +1,12 @@
 # JevMail
 
-JevMail triages your Outlook inbox from Claude and other AI assistants. It ranks your mail with Jev from TypeSafe AI, or with built-in rules when you have no key. It reads mail, files it under categories and drafts replies. It never sends anything.
+JevMail triages your Outlook inbox from Claude and other AI assistants. It ranks your mail with Jev from TypeSafe AI, or with built-in rules when you have no TypeSafe key. It reads mail, labels it with Outlook categories, and saves reply drafts. It never sends anything.
+
+JevMail runs on your computer. Its publisher runs no servers and sees none of your mail.
 
 ## Install
+
+You need Node.js 22 or later, and a Microsoft 365 work or school account or an Outlook.com account.
 
 Claude Code:
 
@@ -11,17 +15,46 @@ Claude Code:
 /plugin install jevmail@jevmail
 ```
 
-Other MCP clients:
+Cursor, VS Code, Claude Desktop and other MCP clients:
 
 ```json
 { "mcpServers": { "jevmail": { "command": "npx", "args": ["-y", "jevmail@0.1.0"] } } }
 ```
 
-Needs Node.js 22 or later.
+(VS Code uses a `servers` key in `.vscode/mcp.json` instead of `mcpServers`.)
+
+The first time you ask for your inbox, a browser window opens for Microsoft sign-in. On a machine with no browser, run `npx jevmail sign-in --device-code`.
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `triage_inbox` | Ranks your latest Inbox messages P1 to P4. Changes nothing. |
+| `read_message` | Returns one message's text, recipients and attachment list. |
+| `read_attachment` | Returns one attachment of up to 5 MB. |
+| `apply_labels` | Sets `Jev ·` categories on messages; keeps your own categories. |
+| `create_reply_draft` | Saves a reply to the sender in your Drafts folder. |
+| `set_up_categories` | Creates the colored `Jev ·` categories. |
+| `jevmail_status` | Shows the account, ranking mode and settings. |
+
+## Command line
+
+```
+npx jevmail sign-in [--device-code]   sign in to Microsoft
+npx jevmail sign-out                  sign out
+npx jevmail set-key                   store your TypeSafe key, encrypted
+npx jevmail clear-key                 remove the stored key
+npx jevmail status                    show sign-in, ranking mode and settings
+```
+
+## Settings
+
+Environment variables: `TYPESAFE_API_KEY`, `TYPESAFE_DEFAULT_MODEL`, `JEVMAIL_DEMO`, `JEVMAIL_VIP_SENDERS`, `JEVMAIL_FLAG_P1`, `JEVMAIL_SCAN_LIMIT`, `JEVMAIL_DATA_DIR`, `JEVMAIL_CLIENT_ID`, `JEVMAIL_LOG_LEVEL`. Defaults and accepted values are in the [user guide](https://github.com/Koh-Henry/JevMail/blob/main/docs/user-guide.md#settings).
 
 ## More
 
 - [User guide](https://github.com/Koh-Henry/JevMail/blob/main/docs/user-guide.md)
-- [Privacy](https://github.com/Koh-Henry/JevMail/blob/main/docs/privacy.md)
+- [Privacy policy](https://github.com/Koh-Henry/JevMail/blob/main/docs/privacy.md)
+- [Source and issues](https://github.com/Koh-Henry/JevMail)
 
 Licensed under Apache-2.0.
