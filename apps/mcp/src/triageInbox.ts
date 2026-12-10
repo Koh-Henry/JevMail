@@ -124,6 +124,9 @@ export async function triageInbox(
       keyRejected = true;
       rulesReason = 'key_rejected';
       ranked = byRules();
+    } else if (messages.length > 0 && settled.every((s) => !s.ok)) {
+      rulesReason = 'jev_unavailable';
+      ranked = byRules();
     } else {
       ranked = settled.map((s, i): Ranked => {
         if (s.ok) {

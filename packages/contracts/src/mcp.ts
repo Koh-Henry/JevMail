@@ -17,7 +17,7 @@ export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
 export const SuggestedActionSchema = z.enum(SUGGESTED_ACTIONS);
 export const RankedBySchema = z.enum(RANKED_BY);
-export const RulesReasonSchema = z.enum(['no_key', 'key_rejected']);
+export const RulesReasonSchema = z.enum(['no_key', 'key_rejected', 'jev_unavailable']);
 export type RulesReason = z.infer<typeof RulesReasonSchema>;
 
 export const TriageInboxInputSchema = z.object({ limit: ScanLimitSchema.optional() });

@@ -3,6 +3,7 @@ import {
   ApplyLabelsInputSchema,
   CreateReplyDraftInputSchema,
   MAX_REPLY_LENGTH,
+  RulesReasonSchema,
   TriagedMessageSchema,
   TriageInboxInputSchema,
 } from '../src/index.ts';
@@ -72,5 +73,14 @@ describe('TriageInboxInputSchema', () => {
   it('rejects a limit above the maximum', () => {
     expect(TriageInboxInputSchema.safeParse({ limit: 26 }).success).toBe(false);
     expect(TriageInboxInputSchema.safeParse({}).success).toBe(true);
+  });
+});
+
+describe('RulesReasonSchema', () => {
+  it('accepts every reason, including jev_unavailable', () => {
+    for (const r of ['no_key', 'key_rejected', 'jev_unavailable']) {
+      expect(RulesReasonSchema.safeParse(r).success).toBe(true);
+    }
+    expect(RulesReasonSchema.safeParse('other').success).toBe(false);
   });
 });

@@ -135,6 +135,31 @@ describe('triageInbox', () => {
     }
   });
 
+  it('reports rules when Jev answers no message and no key was rejected', async () => {
+    const { output, keyRejected } = await triageInbox({
+      ...base,
+      mailbox: createDemoMailbox(NOW),
+      jev: {
+        evaluate: async () => {
+          throw overloaded;
+        },
+      },
+    });
+    expect(TriageInboxOutputSchema.parse(output)).toEqual(output);
+    expect(keyRejected).toBe(false);
+    expect(output.rankedBy).toBe('rules');
+    expect(output.rulesReason).toBe('jev_unavailable');
+    expect(output.model).toBeNull();
+    expect(output.messages.length).toBeGreaterThan(0);
+    for (const m of output.messages) {
+      expect(m.rankedBy).toBe('rules');
+      expect(m.preview).toBeDefined();
+      expect(m.action).toBeNull();
+      expect(m.jevUnsure).toBe(false);
+      expect(m.replyState).toBe('none');
+    }
+  });
+
   it('never marks anyone internal on a personal account', async () => {
     for (const jev of [null, createMockJev()]) {
       const { output } = await triageInbox({
