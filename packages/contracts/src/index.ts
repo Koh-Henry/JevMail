@@ -23,5 +23,6 @@ export * from './apply.ts';
 export * from './categories.ts';
 export * from './config.ts';
 export * from './errors.ts';
+export * from './mcp.ts';
 export * from './scan.ts';
 export * from './settings.ts';
