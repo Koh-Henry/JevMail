@@ -1,8 +1,11 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ServerDeps } from './deps.ts';
 import { TRIAGE_ROUTINE } from './routine.ts';
+import { registerApplyLabels } from './tools/applyLabels.ts';
+import { registerCreateReplyDraft } from './tools/createReplyDraft.ts';
 import { registerReadAttachment } from './tools/readAttachment.ts';
 import { registerReadMessage } from './tools/readMessage.ts';
+import { registerSetUpCategories } from './tools/setUpCategories.ts';
 import { registerStatus } from './tools/status.ts';
 import { registerTriageInbox } from './tools/triageInbox.ts';
 import { JEVMAIL_MCP_VERSION } from './version.ts';
@@ -19,6 +22,9 @@ export function createJevMailServer(deps: ServerDeps): McpServer {
   registerStatus(server, deps);
   registerReadMessage(server, deps);
   registerReadAttachment(server, deps);
+  registerApplyLabels(server, deps);
+  registerCreateReplyDraft(server, deps);
+  registerSetUpCategories(server, deps);
   server.registerPrompt(
     'triage_inbox_routine',
     {
