@@ -19,7 +19,14 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-function fakeApi(opts: { verify?: boolean; failCreate?: boolean; throwOnMissing?: boolean } = {}) {
+function persistenceError(code: string): Error {
+  // Same shape as msal-node-extensions PersistenceError.createFileSystemError
+  return Object.assign(new Error(`${code}: boom`), { name: 'PersistenceError', errorCode: code });
+}
+
+function fakeApi(
+  opts: { verify?: boolean; failCreate?: boolean; loadError?: Error; deleteError?: Error } = {},
+) {
   const store = new Map<string, string>();
   const plugin = { beforeCacheAccess: async () => {}, afterCacheAccess: async () => {} };
   const created: { cachePath: string; serviceName: string; accountName: string }[] = [];
@@ -33,10 +40,11 @@ function fakeApi(opts: { verify?: boolean; failCreate?: boolean; throwOnMissing?
         },
         async load() {
           const v = store.get(options.accountName);
-          if (v === undefined && opts.throwOnMissing) throw new Error('ENOENT');
+          if (v === undefined && opts.loadError) throw opts.loadError;
           return v ?? null;
         },
         async delete() {
+          if (opts.deleteError) throw opts.deleteError;
           return store.delete(options.accountName);
         },
         async verifyPersistence() {
@@ -82,11 +90,23 @@ describe('openSecureStore', () => {
     await s?.writeKey('');
     expect(await s?.readKey()).toBeNull();
   });
-  it('treats a missing or unreadable key file as no key', async () => {
-    const { api } = fakeApi({ throwOnMissing: true });
+  it('treats a missing key file as no key and clears it without error', async () => {
+    const missing = persistenceError('ENOENT');
+    const { api } = fakeApi({ loadError: missing, deleteError: missing });
     const s = await openSecureStore(tmp(), async () => api);
     expect(await s?.readKey()).toBeNull();
     await expect(s?.clearKey()).resolves.toBeUndefined();
+  });
+  it('does not swallow other read or delete errors', async () => {
+    const bad = persistenceError('EPERM');
+    const { api } = fakeApi({ loadError: bad, deleteError: bad });
+    const s = await openSecureStore(tmp(), async () => api);
+    await expect(s?.readKey()).rejects.toBe(bad);
+    await expect(s?.clearKey()).rejects.toBe(bad);
+    const generic = new Error('ENOENT');
+    const { api: api2 } = fakeApi({ loadError: generic });
+    const s2 = await openSecureStore(tmp(), async () => api2);
+    await expect(s2?.readKey()).rejects.toBe(generic);
   });
   it('exposes the cache plugin and uses the expected names', async () => {
     const { api, plugin, created } = fakeApi();

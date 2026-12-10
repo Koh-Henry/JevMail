@@ -27,6 +27,15 @@ export interface SecureStore {
 
 const SERVICE_NAME = 'JevMail';
 
+/** msal-node-extensions wraps a missing file as PersistenceError with errorCode 'ENOENT'. */
+function isMissingFile(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    error.name === 'PersistenceError' &&
+    (error as Error & { errorCode?: unknown }).errorCode === 'ENOENT'
+  );
+}
+
 /** Loads the optional native package lazily so a missing install only disables encrypted storage. */
 export async function loadExtensionsApi(): Promise<ExtensionsApi> {
   const ext = await import('@azure/msal-node-extensions');
@@ -71,9 +80,9 @@ export async function openSecureStore(
         try {
           const value = await key.load();
           return value ? value : null;
-        } catch {
-          // A missing or undecryptable file means there is no usable stored key.
-          return null;
+        } catch (error) {
+          if (isMissingFile(error)) return null;
+          throw error;
         }
       },
       async writeKey(value) {
@@ -82,8 +91,8 @@ export async function openSecureStore(
       async clearKey() {
         try {
           await key.delete();
-        } catch {
-          // Nothing to delete.
+        } catch (error) {
+          if (!isMissingFile(error)) throw error;
         }
       },
     };
