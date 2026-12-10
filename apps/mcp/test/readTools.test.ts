@@ -148,7 +148,8 @@ describe('read_attachment', () => {
   it('reports too_large', async () => {
     const deps = await fakeDeps({ status: 'too_large', name: 'x', contentType: 'a/b', size: 9 });
     const { items } = await call(deps, 'read_attachment', args);
-    expect(items.at(-1)?.text).toBe(
+    expect(items[0]?.text).toBe(UNTRUSTED_NOTICE);
+    expect(items[1]?.text).toBe(
       "This attachment is larger than 5 MB, so JevMail didn't read it. Open it in Outlook.",
     );
   });
@@ -156,7 +157,8 @@ describe('read_attachment', () => {
   it('reports unsupported', async () => {
     const deps = await fakeDeps({ status: 'unsupported', name: 'x', contentType: 'a/b', size: 9 });
     const { items } = await call(deps, 'read_attachment', args);
-    expect(items.at(-1)?.text).toBe(
+    expect(items[0]?.text).toBe(UNTRUSTED_NOTICE);
+    expect(items[1]?.text).toBe(
       "This attachment is an Outlook item or a cloud link, which JevMail can't read yet. Open it in Outlook.",
     );
   });

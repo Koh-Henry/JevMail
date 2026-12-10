@@ -48,6 +48,7 @@ export function registerReadAttachment(server: McpServer, deps: ServerDeps): voi
         if (att.status === 'too_large') {
           return {
             content: [
+              text(UNTRUSTED_NOTICE),
               text(
                 "This attachment is larger than 5 MB, so JevMail didn't read it. Open it in Outlook.",
               ),
@@ -57,6 +58,7 @@ export function registerReadAttachment(server: McpServer, deps: ServerDeps): voi
         if (att.status !== 'ok') {
           return {
             content: [
+              text(UNTRUSTED_NOTICE),
               text(
                 "This attachment is an Outlook item or a cloud link, which JevMail can't read yet. Open it in Outlook.",
               ),
