@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["vitest.config.ts", "apps/addin/vite.config.ts"]
+  "include": ["vitest.config.ts", "apps/addin/vite.config.ts", "scripts/**/*.ts"]
 }

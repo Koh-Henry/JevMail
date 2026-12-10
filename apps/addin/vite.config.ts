@@ -16,6 +16,30 @@ export default defineConfig(async ({ command, mode }) => {
       emptyOutDir: true,
       rolldownOptions: {
         input: fileURLToPath(new URL('taskpane.html', import.meta.url)),
+        output: {
+          // Stable vendor code in its own chunks, so it stays cached across releases.
+          // MSAL isn't listed: it's a lazy import that loads only on first sign-in.
+          codeSplitting: {
+            groups: [
+              {
+                name: 'react',
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 30,
+              },
+              { name: 'zod', test: /node_modules[\\/]zod[\\/]/, priority: 30 },
+              {
+                name: 'fluent-icons',
+                test: /node_modules[\\/]@fluentui[\\/]react-icons[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'fluent',
+                test: /node_modules[\\/](@fluentui|@griffel|@floating-ui|tabster|keyborg|@swc[\\/]helpers)[\\/]/,
+                priority: 10,
+              },
+            ],
+          },
+        },
       },
     },
     server: {

@@ -34,7 +34,8 @@
     "eval": "node --env-file-if-exists=.env eval/run.ts",
     "certs:install": "office-addin-dev-certs install",
     "certs:verify": "office-addin-dev-certs verify",
-    "manifest:validate": "office-addin-manifest validate manifest/manifest.xml"
+    "manifest:validate": "office-addin-manifest validate manifest/manifest.xml",
+    "manifest:build": "node scripts/build-manifest.ts"
   },
   "dependencies": {
     "@azure/msal-node": "^7.0.1",
