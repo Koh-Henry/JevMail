@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildMcpPackageJson, findExternalImports, MCP_REGISTRY_NAME } from '../mcpPackage.ts';
+import {
+  buildMcpPackageJson,
+  findExternalImports,
+  findUnresolvedSubpathImports,
+  MCP_REGISTRY_NAME,
+} from '../mcpPackage.ts';
 
 const ROOT = {
   dependencies: { '@azure/msal-node': '^7.2.4', '@typesafe-ai/sdk': '^0.6.0', zod: '^4.6.7' },
@@ -42,5 +47,35 @@ describe('findExternalImports', () => {
         'import { a } from "zod"; import("@modelcontextprotocol/sdk/server/mcp.js"); import x from "node:fs"; import y from "./y.js";',
       ),
     ).toEqual(['zod', '@modelcontextprotocol/sdk']);
+  });
+});
+
+describe('findExternalImports forms', () => {
+  it('handles export-from and no-space forms', () => {
+    expect(findExternalImports('export { a } from "zod";import"x";import y from\'@a/b\';')).toEqual(
+      ['zod', 'x', '@a/b'],
+    );
+  });
+
+  it('dedupes scoped subpaths', () => {
+    expect(findExternalImports('import "@a/b/c"; import "@a/b/d"; import "@a/b";')).toEqual([
+      '@a/b',
+    ]);
+  });
+
+  it('excludes bare builtins and hash subpath imports', () => {
+    expect(
+      findExternalImports(
+        'import "fs"; import "path"; import "fs/promises"; import "#common"; import "zod";',
+      ),
+    ).toEqual(['zod']);
+  });
+});
+
+describe('findUnresolvedSubpathImports', () => {
+  it('lists # specifiers', () => {
+    expect(
+      findUnresolvedSubpathImports('import { a } from "#common"; import("#jev"); import "zod";'),
+    ).toEqual(['#common', '#jev']);
   });
 });

@@ -78,6 +78,12 @@ async function session(binPath: string, dataDir: string): Promise<void> {
   env.JEVMAIL_DATA_DIR = dataDir;
   const transport = new StdioClientTransport({ command: nodeBinary, args: [binPath], env });
   const client = new Client({ name: 'jevmail-smoke', version: '0.0.0' });
+  let timedOut = false;
+  // Closing the client closes the transport, which ends the child and fails any pending request.
+  const timer = setTimeout(() => {
+    timedOut = true;
+    void client.close().catch(() => undefined);
+  }, SESSION_TIMEOUT_MS);
   try {
     await client.connect(transport);
     const { tools } = await client.listTools();
@@ -95,7 +101,11 @@ async function session(binPath: string, dataDir: string): Promise<void> {
       arguments: { messageId: first.messageId },
     });
     assert(!read.isError, 'read_message returned an error');
+  } catch (error) {
+    if (timedOut) throw new Error('MCP session timed out');
+    throw error;
   } finally {
+    clearTimeout(timer);
     await client.close().catch(() => undefined);
   }
 }
@@ -132,18 +142,14 @@ async function main(): Promise<void> {
       version === JEVMAIL_MCP_VERSION,
       `--version printed "${version}", expected ${JEVMAIL_MCP_VERSION}`,
     );
-    let timer: NodeJS.Timeout | undefined;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error('MCP session timed out')), SESSION_TIMEOUT_MS);
-    });
-    try {
-      await Promise.race([session(binPath, path.join(tmp, 'data')), timeout]);
-    } finally {
-      clearTimeout(timer);
-    }
+    await session(binPath, path.join(tmp, 'data'));
     console.log('smoke ok');
   } finally {
-    await rm(tmp, { recursive: true, force: true }).catch(() => undefined);
+    await rm(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(
+      (error) => {
+        console.error(`Couldn't remove ${tmp}: ${error instanceof Error ? error.message : error}`);
+      },
+    );
   }
 }
 
