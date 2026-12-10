@@ -41,7 +41,7 @@
     "manifest:build": "node scripts/build-manifest.ts"
   },
   "dependencies": {
-    "@azure/msal-node": "^7.0.1",
+    "@azure/msal-node": "^7.2.4",
     "@fastify/helmet": "^13.1.2",
     "@fastify/rate-limit": "^11.2.1",
     "@fastify/static": "^10.1.6",
