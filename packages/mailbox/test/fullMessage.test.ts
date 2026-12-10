@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MailboxError } from '../src/errors.ts';
 import { createGraphMailbox } from '../src/graph.ts';
 import { createGraphClient, GRAPH_BASE } from '../src/graphClient.ts';
 
@@ -124,6 +125,44 @@ describe('getMessage', () => {
       ['a3', 'reference', true],
     ]);
     expect(calls[1]?.url).toContain(`${GRAPH_BASE}/me/messages/msg%2F1/attachments?`);
+  });
+
+  it('returns null when the attachment list 404s', async () => {
+    const { mailbox } = fakeGraph((call) =>
+      call.url.includes('/attachments?')
+        ? new Response(null, { status: 404 })
+        : json(rawMessage({ hasAttachments: true })),
+    );
+    expect(await mailbox.getMessage('msg/1')).toBeNull();
+  });
+
+  it('returns null when a later attachment page 404s', async () => {
+    const { mailbox } = fakeGraph((call) => {
+      if (call.url.includes('$skip=2')) return new Response(null, { status: 404 });
+      if (call.url.includes('/attachments?')) {
+        return json({
+          value: [],
+          '@odata.nextLink': `${GRAPH_BASE}/me/messages/msg%2F1/attachments?$skip=2`,
+        });
+      }
+      return json(rawMessage({ hasAttachments: true }));
+    });
+    expect(await mailbox.getMessage('msg/1')).toBeNull();
+  });
+
+  it('throws graph_error when attachment paging hits the page cap', async () => {
+    const { calls, mailbox } = fakeGraph((call) =>
+      call.url.includes('/attachments?')
+        ? json({
+            value: [],
+            '@odata.nextLink': `${GRAPH_BASE}/me/messages/msg%2F1/attachments?$skip=${calls.length}`,
+          })
+        : json(rawMessage({ hasAttachments: true })),
+    );
+    const error = await mailbox.getMessage('msg/1').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(MailboxError);
+    expect((error as MailboxError).code).toBe('graph_error');
+    expect(calls).toHaveLength(6);
   });
 
   it('returns null on 404', async () => {

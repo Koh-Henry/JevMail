@@ -218,9 +218,11 @@ export function createGraphMailbox(
         let next: string | undefined = `${messagePath(messageId)}/attachments?${odataQuery({
           $select: 'id,name,contentType,size,isInline',
         })}`;
-        for (let page = 0; next && page < MAX_ATTACHMENT_PAGES; page++) {
+        for (let page = 0; next; page++) {
+          if (page >= MAX_ATTACHMENT_PAGES) throw graphError();
           const result: GraphPage<GraphAttachment> | null = await client.get(next);
-          if (!result) break;
+          // The message vanished between the calls.
+          if (!result) return null;
           for (const a of result.value) {
             attachments.push({
               id: a.id,
