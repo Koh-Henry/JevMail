@@ -4,6 +4,7 @@ import {
   createMicrosoftAuth,
   MAIL_SCOPES,
   PERSONAL_TENANT_ID,
+  SETTINGS_SCOPES,
   SignInError,
   type TokenApp,
   unconfiguredAuth,
@@ -12,7 +13,7 @@ import {
 const AUTH_URL = 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize?x=1';
 
 function account(tenantId = 'contoso'): AccountInfo {
-  return { username: 'a@b.test', tenantId } as AccountInfo;
+  return { username: 'a@b.test', tenantId, homeAccountId: tenantId } as AccountInfo;
 }
 function result(token = 'tok', tenantId = 'contoso'): AuthenticationResult {
   return { accessToken: token, account: account(tenantId) } as AuthenticationResult;
@@ -120,6 +121,72 @@ describe('getToken', () => {
     });
     const auth = createMicrosoftAuth({ app, openBrowser });
     await expect(auth.getToken(MAIL_SCOPES)).rejects.toMatchObject({ code: 'cancelled' });
+  });
+});
+
+describe('scopes and accounts', () => {
+  function scopedApp(initial: AccountInfo[] = []) {
+    const accounts = [...initial];
+    const granted = new Set<string>();
+    const app = fakeApp(
+      {
+        getAllAccounts: async () => [...accounts],
+        removeAccount: async (a) => {
+          accounts.splice(accounts.indexOf(a), 1);
+        },
+        acquireTokenSilent: async (req) => {
+          if (!req.scopes.every((s) => granted.has(s))) {
+            throw Object.assign(new Error('x'), { name: 'InteractionRequiredAuthError' });
+          }
+          return result(`silent:${[...req.scopes].sort().join(',')}`);
+        },
+        acquireTokenInteractive: async (req) => {
+          await req.openBrowser(AUTH_URL);
+          await new Promise((r) => setTimeout(r, 10));
+          for (const s of req.scopes ?? []) granted.add(s);
+          const acc = account('B');
+          accounts.push(acc);
+          return {
+            accessToken: `token:${[...(req.scopes ?? [])].sort().join(',')}`,
+            account: acc,
+          } as AuthenticationResult;
+        },
+      },
+      accounts,
+    );
+    return { app, accounts };
+  }
+
+  it('never gives a caller a token that lacks its scopes', async () => {
+    const { app } = scopedApp();
+    const spy = vi.spyOn(app, 'acquireTokenInteractive');
+    const auth = createMicrosoftAuth({ app, openBrowser });
+    const [mail, settings] = await Promise.all([
+      auth.getToken(MAIL_SCOPES),
+      auth.getToken(SETTINGS_SCOPES),
+    ]);
+    expect(mail).toContain('Mail.ReadWrite');
+    expect(settings).toContain('MailboxSettings.ReadWrite');
+    const calls = spy.mock.calls.map(([r]) => [...(r.scopes ?? [])].sort().join(','));
+    expect(calls.sort()).toEqual(['Mail.ReadWrite,User.Read', 'MailboxSettings.ReadWrite'].sort());
+  });
+
+  it('shares a sign-in when the requested scopes are a subset', async () => {
+    const { app } = scopedApp();
+    const spy = vi.spyOn(app, 'acquireTokenInteractive');
+    const auth = createMicrosoftAuth({ app, openBrowser });
+    await Promise.all([auth.getToken(MAIL_SCOPES), auth.getToken(['User.Read'])]);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps only the newly signed-in account', async () => {
+    const { app, accounts } = scopedApp([account('A')]);
+    // A is cached but needs interaction for these scopes, so the user signs in as B.
+    const auth = createMicrosoftAuth({ app, openBrowser });
+    await auth.getToken(MAIL_SCOPES);
+    expect(accounts.map((a) => a.homeAccountId)).toEqual(['B']);
+    expect((await auth.account())?.accountType).toBe('work_or_school');
+    expect(await app.getAllAccounts()).toHaveLength(1);
   });
 });
 

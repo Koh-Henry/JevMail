@@ -1,10 +1,12 @@
 import { spawn } from 'node:child_process';
+import path from 'node:path';
 
 /** Opens a Microsoft sign-in URL in the system browser. Never uses a shell. */
 export function openSystemBrowser(
   url: string,
   spawnFn: typeof spawn = spawn,
   platform: NodeJS.Platform = process.platform,
+  env: Record<string, string | undefined> = process.env,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     let parsed: URL;
@@ -18,12 +20,24 @@ export function openSystemBrowser(
       reject(new Error('Refusing to open a URL outside login.microsoftonline.com.'));
       return;
     }
+    const target = parsed.href;
+    if (platform !== 'win32' && platform !== 'darwin') {
+      const hasDisplay = Boolean(env.DISPLAY?.trim() || env.WAYLAND_DISPLAY?.trim());
+      if (!hasDisplay) {
+        reject(new Error('No display is available to open a browser.'));
+        return;
+      }
+    }
+    // rundll32 is spawned by absolute path so a planted copy in the working directory never runs.
     const [command, args] =
       platform === 'win32'
-        ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
+        ? [
+            path.win32.join(env.SystemRoot || 'C:\\Windows', 'System32', 'rundll32.exe'),
+            ['url.dll,FileProtocolHandler', target],
+          ]
         : platform === 'darwin'
-          ? ['open', [url]]
-          : ['xdg-open', [url]];
+          ? ['open', [target]]
+          : ['xdg-open', [target]];
     try {
       const child = spawnFn(command as string, args as string[], {
         detached: true,

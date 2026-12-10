@@ -126,10 +126,9 @@ export function createMicrosoftAuth(options: {
 }): MicrosoftAuth {
   const { app, openBrowser } = options;
   const timeoutMs = options.timeoutMs ?? SIGN_IN_TIMEOUT_MS;
-  let inflight: Promise<AuthenticationResult> | null = null;
+  let inflight: { scopes: readonly string[]; promise: Promise<AuthenticationResult> } | null = null;
 
   function interactive(scopes: readonly string[]): Promise<AuthenticationResult> {
-    if (inflight) return inflight;
     let browserFailed = false;
     let timer: NodeJS.Timeout | undefined;
     const attempt = (async () => {
@@ -153,26 +152,50 @@ export function createMicrosoftAuth(options: {
         timer.unref();
       });
       try {
-        return await Promise.race([signIn, timeout]);
+        const signedIn = await Promise.race([signIn, timeout]);
+        await keepOnly(signedIn);
+        return signedIn;
       } catch (error) {
         throw mapError(error, browserFailed);
       } finally {
         clearTimeout(timer);
       }
     })();
-    inflight = attempt;
+    const entry = { scopes: [...scopes], promise: attempt };
+    inflight = entry;
     const clear = () => {
-      if (inflight === attempt) inflight = null;
+      if (inflight === entry) inflight = null;
     };
     attempt.then(clear, clear);
     return attempt;
+  }
+
+  /** One signed-in account at a time: drop every cached account other than the one just signed in. */
+  async function keepOnly(result: AuthenticationResult): Promise<void> {
+    const keep = result.account?.homeAccountId;
+    if (!keep) return;
+    try {
+      for (const cached of await app.getAllAccounts()) {
+        if (cached.homeAccountId !== keep) await app.removeAccount(cached);
+      }
+    } catch {
+      throw new SignInError('failed');
+    }
+  }
+
+  async function interactiveFor(scopes: readonly string[]): Promise<AuthenticationResult | null> {
+    const current = inflight;
+    if (!current) return interactive(scopes);
+    if (scopes.every((scope) => current.scopes.includes(scope))) return current.promise;
+    await current.promise.catch(() => {});
+    return null;
   }
 
   async function firstAccount(): Promise<AccountInfo | null> {
     return (await app.getAllAccounts())[0] ?? null;
   }
 
-  return {
+  const auth: MicrosoftAuth = {
     async getToken(scopes) {
       const account = await firstAccount();
       if (account) {
@@ -184,7 +207,9 @@ export function createMicrosoftAuth(options: {
           }
         }
       }
-      return (await interactive(scopes)).accessToken;
+      const shared = await interactiveFor(scopes);
+      // null: a sign-in for other scopes just finished; start over with the account it cached.
+      return shared ? shared.accessToken : auth.getToken(scopes);
     },
     async account() {
       const account = await firstAccount();
@@ -202,8 +227,10 @@ export function createMicrosoftAuth(options: {
         } catch (error) {
           throw mapError(error, false);
         }
+        if (result) await keepOnly(result);
       } else {
-        result = await interactive(MAIL_SCOPES);
+        result = await interactiveFor(MAIL_SCOPES);
+        if (!result) return auth.signIn(signInOptions);
       }
       if (!result?.account) throw new SignInError('failed');
       return summarize(result.account);
@@ -212,6 +239,7 @@ export function createMicrosoftAuth(options: {
       for (const account of await app.getAllAccounts()) await app.removeAccount(account);
     },
   };
+  return auth;
 }
 
 export function unconfiguredAuth(): MicrosoftAuth {

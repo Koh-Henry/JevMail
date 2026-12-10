@@ -27,9 +27,9 @@ describe('openSystemBrowser', () => {
 
   it('spawns rundll32 with the URL as one argument on win32', async () => {
     const { fn, spawnFn } = fakeSpawn();
-    await openSystemBrowser(URL_OK, spawnFn, 'win32');
+    await openSystemBrowser(URL_OK, spawnFn, 'win32', { SystemRoot: 'C:\\Windows' });
     expect(fn).toHaveBeenCalledWith(
-      'rundll32',
+      'C:\\Windows\\System32\\rundll32.exe',
       ['url.dll,FileProtocolHandler', URL_OK],
       expect.objectContaining({ detached: true, stdio: 'ignore', shell: false }),
     );
@@ -40,7 +40,7 @@ describe('openSystemBrowser', () => {
     await openSystemBrowser(URL_OK, a.spawnFn, 'darwin');
     expect(a.fn.mock.calls[0]?.[0]).toBe('open');
     const b = fakeSpawn();
-    await openSystemBrowser(URL_OK, b.spawnFn, 'linux');
+    await openSystemBrowser(URL_OK, b.spawnFn, 'linux', { DISPLAY: ':0' });
     expect(b.fn.mock.calls[0]?.[0]).toBe('xdg-open');
   });
 
@@ -50,6 +50,17 @@ describe('openSystemBrowser', () => {
       queueMicrotask(() => child.emit('error', new Error('ENOENT')));
       return child;
     }) as unknown as typeof spawn;
-    await expect(openSystemBrowser(URL_OK, spawnFn, 'linux')).rejects.toThrow('ENOENT');
+    await expect(openSystemBrowser(URL_OK, spawnFn, 'linux', { DISPLAY: ':0' })).rejects.toThrow(
+      'ENOENT',
+    );
+  });
+
+  it('rejects on linux without a display, without spawning', async () => {
+    const { fn, spawnFn } = fakeSpawn();
+    await expect(openSystemBrowser(URL_OK, spawnFn, 'linux', {})).rejects.toThrow();
+    await expect(openSystemBrowser(URL_OK, spawnFn, 'linux', { DISPLAY: ' ' })).rejects.toThrow();
+    expect(fn).not.toHaveBeenCalled();
+    await openSystemBrowser(URL_OK, spawnFn, 'linux', { WAYLAND_DISPLAY: 'wayland-0' });
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 });
