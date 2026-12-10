@@ -27,6 +27,7 @@
     "dev:api": "node --watch --env-file-if-exists=.env apps/api/src/server.ts",
     "dev:addin": "vite apps/addin",
     "build": "vite build apps/addin",
+    "mcp:dev": "node --env-file-if-exists=.env apps/mcp/src/main.ts",
     "start": "node --env-file-if-exists=.env apps/api/src/server.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p packages/contracts && tsc -p packages/triage && tsc -p packages/common && tsc -p packages/mailbox && tsc -p packages/jev && tsc -p apps/api && tsc -p apps/addin && tsc -p eval && tsc -p apps/mcp",
     "lint": "biome check .",
