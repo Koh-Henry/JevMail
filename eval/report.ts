@@ -9,6 +9,7 @@ import {
   REVIEW_MIN_CONFIDENCE,
   REVIEW_REPLY_RANGE,
   type ReplyState,
+  RULES_VERSION,
   SCORING_VERSION,
   WEIGHTS,
 } from '#triage';
@@ -42,6 +43,7 @@ export type ExampleResult = {
     replyState: ReplyState;
     review: boolean;
     confidence: number;
+    rulesPriority: Priority;
   };
   oraclePriority: Priority;
 };
@@ -55,6 +57,7 @@ export type EvalReport = {
   answeringModels: string[];
   questionSetVersion: string;
   scoringVersion: string;
+  rulesVersion: string;
   dataset: { path: string; sha256: string; examples: number };
   scoring: {
     weights: typeof WEIGHTS;
@@ -90,6 +93,7 @@ export function buildReport(input: ReportInput): EvalReport {
     answeringModels: run.models,
     questionSetVersion: QUESTION_SET_VERSION,
     scoringVersion: SCORING_VERSION,
+    rulesVersion: RULES_VERSION,
     dataset: input.dataset,
     scoring: {
       weights: WEIGHTS,
@@ -125,6 +129,7 @@ export function buildReport(input: ReportInput): EvalReport {
         replyState: e.decision.replyState,
         review: e.decision.review,
         confidence: e.decision.confidence,
+        rulesPriority: e.rulesPriority,
       },
       oraclePriority: e.oraclePriority,
     })),
@@ -179,6 +184,7 @@ export function renderMarkdown(report: EvalReport): string {
         ['answering model', models],
         ['question set', report.questionSetVersion],
         ['scoring', report.scoringVersion],
+        ['rules', report.rulesVersion],
         ['dataset', `${report.dataset.path} (${report.dataset.examples} examples)`],
         ['evaluated / failed', `${report.evaluated} / ${report.failures.length}`],
         ['input tokens', tokens],
@@ -266,6 +272,12 @@ export function renderMarkdown(report: EvalReport): string {
     `### Priority from label answers (accuracy ${pct(m.oraclePriority.accuracy)})`,
     '',
     confusionTable(m.oraclePriority),
+    '',
+    '## Rules-only ranking',
+    '',
+    `Priority from rules alone, with no model (accuracy ${pct(m.rules.priorityAccuracy)} of ${m.rules.confusion.n}). Compare with Jev priority accuracy ${pct(m.priority.accuracy)}.`,
+    '',
+    confusionTable(m.rules.confusion),
     '',
     '## Calibration',
     '',

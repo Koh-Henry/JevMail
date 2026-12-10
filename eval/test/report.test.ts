@@ -51,9 +51,19 @@ describe('eval report', () => {
     expect(report.answeringModels).toEqual(['mock']);
     expect(report.questionSetVersion).toBe('v2');
     expect(report.scoringVersion).toBe('v1');
+    expect(report.rulesVersion).toBe('v1');
+    expect(report.results[0]?.predicted.rulesPriority).toMatch(/^P[1-4]$/);
     expect(report.usage.inputTokens).toBeGreaterThan(0);
     expect(report.usage.estimatedCostUsd).toBeCloseTo((report.usage.inputTokens / 1e6) * 0.042);
     expect(report.metrics.injection.n).toBeGreaterThanOrEqual(5);
+  });
+
+  it('renders a rules-only ranking section with the accuracy', async () => {
+    const { report, markdown } = await reportFor(createMockAnswerer());
+    const accuracy = report.metrics.rules.priorityAccuracy;
+    expect(accuracy).not.toBeNull();
+    expect(markdown).toContain('## Rules-only ranking');
+    expect(markdown).toContain(`${((accuracy as number) * 100).toFixed(1)}%`);
   });
 
   it('records review_requested as the predicted probability', async () => {

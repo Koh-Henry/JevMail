@@ -166,6 +166,7 @@ describe('computeMetrics reviewRequested', () => {
         answers,
         decision,
         oraclePriority: decision.priority,
+        rulesPriority: decision.priority,
       };
     };
     const metrics = computeMetrics([
@@ -178,5 +179,51 @@ describe('computeMetrics reviewRequested', () => {
     expect(metrics.accuracy).toBe(0.5);
     expect(metrics.precision).toBe(0.5);
     expect(metrics.recall).toBe(0.5);
+  });
+});
+
+describe('computeMetrics rules', () => {
+  it('measures rules-only priority accuracy against the labeled priority', () => {
+    const answers = {
+      urgency: { score: 1 as const, confidence: 0.9 },
+      importance: { score: 1 as const, confidence: 0.9 },
+      needs_reply: { noul: 0.1 },
+      review_requested: { noul: 0.1 },
+      email_type: { choice: 'fyi' as const, confidence: 0.9 },
+    };
+    const message = {
+      id: 'm',
+      conversationId: 'c',
+      subject: 's',
+      bodyPreview: 'p',
+      from: { name: 'A', address: 'a@example.com' },
+      toRecipients: ['me@example.com'],
+      ccRecipients: [],
+      receivedAt: '2026-10-13T09:00:00.000Z',
+      senderImportance: 'normal' as const,
+      hasAttachments: false,
+      categories: [],
+    };
+    const ctx = { userAddress: 'me@example.com', vipSenders: [], now: '2026-10-13T12:00:00.000Z' };
+    const decision = decide(message, answers, ctx);
+    const example = (rulesPriority: 'P1' | 'P3') => ({
+      id: 'x',
+      tags: [],
+      labels: {
+        urgency: 1 as const,
+        importance: 1 as const,
+        needs_reply: false,
+        review_requested: false,
+        email_type: 'fyi' as const,
+        priority: 'P3' as const,
+      },
+      answers,
+      decision,
+      oraclePriority: decision.priority,
+      rulesPriority,
+    });
+    const { rules } = computeMetrics([example('P3'), example('P1')]);
+    expect(rules.priorityAccuracy).toBe(0.5);
+    expect(rules.confusion.rows.P3.P1).toBe(1);
   });
 });

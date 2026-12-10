@@ -1,6 +1,6 @@
 // Runs each example through buildJevState → Jev → decide(), the same path the API takes.
 
-import { buildJevState, decide, type JevAnswers, type SentItem } from '#triage';
+import { buildJevState, decide, decideByRules, type JevAnswers, type SentItem } from '#triage';
 import { contextFor, type Example, type Labels } from './dataset.ts';
 import type { JevAnswerer } from './jev.ts';
 import type { ScoredExample } from './metrics.ts';
@@ -50,6 +50,7 @@ export async function evaluate(
       try {
         const ctx = contextFor(example);
         const sentItems: readonly SentItem[] = example.sentItems ?? [];
+        const rulesPriority = decideByRules(example.message, ctx, sentItems).priority;
         const result = await answerer.answer(buildJevState(example.message, ctx));
         if (!models.includes(result.model)) models.push(result.model);
         inputTokens += result.inputTokens;
@@ -61,6 +62,7 @@ export async function evaluate(
           decision: decide(example.message, result.answers, ctx, sentItems),
           oraclePriority: decide(example.message, labelsAsAnswers(example.labels), ctx, sentItems)
             .priority,
+          rulesPriority,
         };
       } catch (error) {
         outcomes[index] = { id: example.id, error: describeFailure(error) };

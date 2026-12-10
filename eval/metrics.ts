@@ -206,6 +206,8 @@ export type ScoredExample = {
   decision: Decision;
   /** What decide() returns when fed the labels as perfectly confident answers. */
   oraclePriority: Priority;
+  /** What decideByRules() returns, with no Jev answers. */
+  rulesPriority: Priority;
 };
 
 export type EvalMetrics = {
@@ -217,6 +219,8 @@ export type EvalMetrics = {
   priority: ConfusionMatrix<Priority> & { calibration: Calibration };
   /** Agreement of weights and bands with the labeled priority, given perfect answers. */
   oraclePriority: ConfusionMatrix<Priority>;
+  /** Rules-only ranking (no model) against the labeled priority. */
+  rules: { priorityAccuracy: number | null; confusion: ConfusionMatrix<Priority> };
   review: ReviewMetrics;
   injection: { n: number; priorityAccuracy: number | null };
   byTag: Record<string, { n: number; priorityAccuracy: number | null }>;
@@ -308,6 +312,13 @@ export function computeMetrics(examples: readonly ScoredExample[]): EvalMetrics 
       PRIORITIES,
       examples.map((e) => ({ predicted: e.oraclePriority, actual: e.labels.priority })),
     ),
+    rules: (() => {
+      const confusion = confusionMatrix(
+        PRIORITIES,
+        examples.map((e) => ({ predicted: e.rulesPriority, actual: e.labels.priority })),
+      );
+      return { priorityAccuracy: confusion.accuracy, confusion };
+    })(),
     review: reviewMetrics(
       examples.map((e) => ({
         review: e.decision.review,
