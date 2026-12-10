@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDemoMailbox } from '#mailbox';
+import { createDemoMailbox, MailboxError } from '#mailbox';
 import { connect, makeDeps, NOW } from './helpers.ts';
 
 function setup(flagP1 = false) {
@@ -12,10 +12,10 @@ function setup(flagP1 = false) {
 }
 
 describe('apply_labels', () => {
-  it('applies labels and keeps the user categories', async () => {
+  it('applies labels, keeps the user categories and replaces old Jev ones', async () => {
     const { mailbox, deps } = setup();
+    await mailbox.setCategories('demo-msg-01', ['Personal', 'Jev · P4 Low'], false);
     const client = await connect(deps);
-    const before = await mailbox.getCategories('demo-msg-01');
     const res = await client.callTool({
       name: 'apply_labels',
       arguments: {
@@ -27,11 +27,34 @@ describe('apply_labels', () => {
     });
     const out = res.structuredContent as { results: { status: string }[] };
     expect(out.results.map((r) => r.status)).toEqual(['applied', 'applied']);
-    const after = (await mailbox.getCategories('demo-msg-01')) ?? [];
-    expect(after).toContain('Jev · P1 Critical');
-    for (const c of (before ?? []).filter((c) => !c.startsWith('Jev · '))) {
-      expect(after).toContain(c);
-    }
+    expect(await mailbox.getCategories('demo-msg-01')).toEqual(['Personal', 'Jev · P1 Critical']);
+  });
+
+  it('reports partial progress when an error aborts the batch', async () => {
+    const { mailbox, deps } = setup();
+    let calls = 0;
+    const flaky = {
+      ...mailbox,
+      getCategories: mailbox.getCategories,
+      setCategories: async (id: string, cats: string[], flag: boolean) => {
+        if (++calls === 2) throw new MailboxError('graph_error', 'Microsoft Graph request failed');
+        return mailbox.setCategories(id, cats, flag);
+      },
+    };
+    const client = await connect({ ...deps, mailbox: async () => flaky });
+    const res = await client.callTool({
+      name: 'apply_labels',
+      arguments: {
+        labels: [
+          { messageId: 'demo-msg-01', priority: 'P2', replyState: 'none' },
+          { messageId: 'demo-msg-02', priority: 'P2', replyState: 'none' },
+        ],
+      },
+    });
+    expect(res.isError).toBe(true);
+    const text = (res.content as { text: string }[]).map((c) => c.text).join(' ');
+    expect(text).toContain('Microsoft Graph request failed. Try again in a moment.');
+    expect(text).toContain('Labeled 1 of 2 messages before the error.');
   });
 
   it('reports not_found and counts it', async () => {
@@ -86,15 +109,19 @@ describe('create_reply_draft', () => {
   it('does not accept recipients', async () => {
     const { mailbox, deps } = setup();
     const client = await connect(deps);
-    await client
-      .callTool({
-        name: 'create_reply_draft',
-        arguments: { messageId: 'demo-msg-01', body: 'Hi', to: ['x@evil.example'] },
-      })
-      .catch(() => undefined);
-    for (const d of mailbox.drafts()) {
-      expect(Object.keys(d).sort()).toEqual(['comment', 'messageId']);
-    }
+    const res = await client.callTool({
+      name: 'create_reply_draft',
+      arguments: { messageId: 'demo-msg-01', body: 'Hi', to: ['x@evil.example'] },
+    });
+    expect(res.isError).toBe(true);
+    expect(mailbox.drafts()).toHaveLength(0);
+    const { tools } = await client.listTools();
+    const schema = tools.find((t) => t.name === 'create_reply_draft')?.inputSchema as {
+      additionalProperties?: unknown;
+      properties: Record<string, unknown>;
+    };
+    expect(schema.additionalProperties).toBe(false);
+    expect(Object.keys(schema.properties).sort()).toEqual(['body', 'messageId']);
   });
 
   it('errors for a missing message', async () => {
@@ -105,6 +132,9 @@ describe('create_reply_draft', () => {
       arguments: { messageId: 'gone', body: 'Hi' },
     });
     expect(res.isError).toBe(true);
+    expect((res.content as { text: string }[])[0]?.text).toBe(
+      'Message not found. It may have been moved or deleted.',
+    );
   });
 });
 

@@ -25,9 +25,9 @@ export function registerApplyLabels(server: McpServer, deps: ServerDeps): void {
       },
     },
     async ({ labels }) => {
+      const results: ApplyLabelsOutput['results'] = [];
       try {
         const mailbox = await deps.mailbox();
-        const results: ApplyLabelsOutput['results'] = [];
         for (const { messageId, priority, replyState } of labels) {
           const current = await mailbox.getCategories(messageId);
           if (current === null) {
@@ -50,7 +50,15 @@ export function registerApplyLabels(server: McpServer, deps: ServerDeps): void {
           (missing > 0 ? ` ${missing} were not found; they may have been moved or deleted.` : '');
         return { structuredContent: { results }, content: [{ type: 'text', text }] };
       } catch (error) {
-        return toolFailure(error, deps.log);
+        const failure = toolFailure(error, deps.log);
+        const done = results.filter((r) => r.status === 'applied').length;
+        if (done > 0) {
+          failure.content.push({
+            type: 'text',
+            text: `Labeled ${done} of ${labels.length} messages before the error.`,
+          });
+        }
+        return failure;
       }
     },
   );

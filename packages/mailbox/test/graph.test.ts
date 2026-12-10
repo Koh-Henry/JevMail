@@ -241,6 +241,24 @@ describe('graph mailbox', () => {
     expect(g.calls).toHaveLength(1);
   });
 
+  it('treats a 400 ErrorInvalidIdMalformed as not found, without retrying', async () => {
+    const g = fakeGraph(() => json({ error: { code: 'ErrorInvalidIdMalformed' } }, 400));
+    expect(await g.mailbox.getCategories('bad')).toBeNull();
+    expect(await g.mailbox.setCategories('bad', [], false)).toBe(false);
+    expect(g.calls).toHaveLength(2);
+    expect(g.sleeps).toEqual([]);
+  });
+
+  it('still throws graph_error for other 400s', async () => {
+    const other = fakeGraph(() => json({ error: { code: 'ErrorInvalidRequest' } }, 400));
+    await expect(other.mailbox.getCategories('x')).rejects.toMatchObject({ code: 'graph_error' });
+    await expect(other.mailbox.setCategories('x', [], false)).rejects.toMatchObject({
+      code: 'graph_error',
+    });
+    const text = fakeGraph(() => new Response('not json', { status: 400 }));
+    await expect(text.mailbox.getCategories('x')).rejects.toMatchObject({ code: 'graph_error' });
+  });
+
   it('getCategories encodes the ID and returns null on 404', async () => {
     const g = fakeGraph((call) =>
       call.url.includes('missing') ? json({ error: {} }, 404) : json({ categories: ['A'] }),

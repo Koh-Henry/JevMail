@@ -66,6 +66,15 @@ async function parseJson<T>(response: Response | null): Promise<T | null> {
   }
 }
 
+async function isMalformedId(response: Response): Promise<boolean> {
+  try {
+    const body = (await response.json()) as { error?: { code?: unknown } };
+    return body?.error?.code === 'ErrorInvalidIdMalformed';
+  } catch {
+    return false;
+  }
+}
+
 export function createGraphClient(options: GraphClientOptions): GraphClient {
   const { getToken, maxConcurrent = 4, sleep = defaultSleep } = options;
   const fetchFn = options.fetch ?? fetch;
@@ -104,6 +113,8 @@ export function createGraphClient(options: GraphClientOptions): GraphClient {
       }
       if (response.ok) return response;
       if (response.status === 404) return null;
+      // A garbled message ID gets a 400 with this code; to callers it is just not found.
+      if (response.status === 400 && (await isMalformedId(response))) return null;
       // A POST retried after a 503/504 may find its own earlier attempt already applied.
       if (method === 'POST' && response.status === 409) return response;
       if (!RETRY_STATUSES.has(response.status) || attempt >= GRAPH_MAX_RETRIES) throw graphError();
