@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { decide } from '#triage';
 import {
   binaryMetrics,
   calibration,
   calibrationBuckets,
+  computeMetrics,
   confusionMatrix,
   reviewMetrics,
   scoreMetrics,
@@ -122,5 +124,59 @@ describe('reviewMetrics', () => {
     expect(metrics.flagRate).toBe(0.4);
     expect(metrics.flaggedAccuracy).toBe(0.5);
     expect(metrics.unflaggedAccuracy).toBeCloseTo(2 / 3);
+  });
+});
+
+describe('computeMetrics reviewRequested', () => {
+  it('thresholds review_requested at 0.7', () => {
+    const message = {
+      id: 'm',
+      conversationId: 'c',
+      subject: 's',
+      bodyPreview: 'p',
+      from: { name: 'A', address: 'a@example.com' },
+      toRecipients: ['me@example.com'],
+      ccRecipients: [],
+      receivedAt: '2026-10-13T09:00:00.000Z',
+      senderImportance: 'normal' as const,
+      hasAttachments: false,
+      categories: [],
+    };
+    const ctx = { userAddress: 'me@example.com', vipSenders: [], now: '2026-10-13T12:00:00.000Z' };
+    const example = (noul: number, actual: boolean) => {
+      const answers = {
+        urgency: { score: 1, confidence: 0.9 },
+        importance: { score: 1, confidence: 0.9 },
+        needs_reply: { noul: 0.1 },
+        review_requested: { noul },
+        email_type: { choice: 'fyi', confidence: 0.9 },
+      };
+      const decision = decide(message, answers, ctx);
+      return {
+        id: 'x',
+        tags: [],
+        labels: {
+          urgency: 1 as const,
+          importance: 1 as const,
+          needs_reply: false,
+          review_requested: actual,
+          email_type: 'fyi' as const,
+          priority: 'P3' as const,
+        },
+        answers,
+        decision,
+        oraclePriority: decision.priority,
+      };
+    };
+    const metrics = computeMetrics([
+      example(0.9, true),
+      example(0.7, false),
+      example(0.2, true),
+      example(0.1, false),
+    ]).reviewRequested;
+    expect(metrics.threshold).toBe(0.7);
+    expect(metrics.accuracy).toBe(0.5);
+    expect(metrics.precision).toBe(0.5);
+    expect(metrics.recall).toBe(0.5);
   });
 });

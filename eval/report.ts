@@ -34,6 +34,7 @@ export type ExampleResult = {
     importance: number;
     importanceConfidence: number;
     needsReply: number;
+    reviewRequested: number;
     emailType: string;
     emailTypeConfidence: number;
     priority: Priority;
@@ -116,6 +117,7 @@ export function buildReport(input: ReportInput): EvalReport {
         importance: e.answers.importance.score,
         importanceConfidence: e.answers.importance.confidence,
         needsReply: e.answers.needs_reply.noul,
+        reviewRequested: e.answers.review_requested.noul,
         emailType: e.decision.emailType,
         emailTypeConfidence: e.answers.email_type.confidence,
         priority: e.decision.priority,
@@ -238,6 +240,18 @@ export function renderMarkdown(report: EvalReport): string {
         ['recall', pct(m.needsReply.recall)],
         ['Brier score', num(m.needsReply.brier)],
         ['ECE', num(m.needsReply.calibration.ece)],
+      ],
+    ),
+    '',
+    table(
+      ['review_requested', 'value'],
+      [
+        ['threshold', String(m.reviewRequested.threshold)],
+        ['accuracy', pct(m.reviewRequested.accuracy)],
+        ['precision', pct(m.reviewRequested.precision)],
+        ['recall', pct(m.reviewRequested.recall)],
+        ['Brier score', num(m.reviewRequested.brier)],
+        ['ECE', num(m.reviewRequested.calibration.ece)],
       ],
     ),
     '',

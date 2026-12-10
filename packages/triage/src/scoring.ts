@@ -71,7 +71,13 @@ export function needsReview(confidence: number, replyProbability: number): boole
   );
 }
 
-const REQUIRED_ANSWERS = ['urgency', 'importance', 'needs_reply', 'email_type'] as const;
+const REQUIRED_ANSWERS = [
+  'urgency',
+  'importance',
+  'needs_reply',
+  'review_requested',
+  'email_type',
+] as const;
 
 function assertComplete(answers: JevAnswers | undefined): asserts answers is JevAnswers {
   const missing = REQUIRED_ANSWERS.filter((key) => answers?.[key] == null);
@@ -115,6 +121,7 @@ export function decide(
     review: needsReview(confidence, replyProbability),
     confidence,
     replyProbability,
+    reviewProbability: clamp01(answers.review_requested.noul),
     components,
   };
 }

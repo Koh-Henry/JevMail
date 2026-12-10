@@ -8,6 +8,7 @@ import {
   NEEDS_REPLY_THRESHOLD,
   PRIORITIES,
   type Priority,
+  REVIEW_REQUESTED_THRESHOLD,
 } from '#triage';
 import type { Labels } from './dataset.ts';
 
@@ -211,6 +212,7 @@ export type EvalMetrics = {
   urgency: ScoreMetrics & { calibration: Calibration };
   importance: ScoreMetrics & { calibration: Calibration };
   needsReply: BinaryMetrics & { calibration: Calibration };
+  reviewRequested: BinaryMetrics & { calibration: Calibration };
   emailType: ConfusionMatrix<(typeof EMAIL_TYPES)[number]> & { calibration: Calibration };
   priority: ConfusionMatrix<Priority> & { calibration: Calibration };
   /** Agreement of weights and bands with the labeled priority, given perfect answers. */
@@ -261,6 +263,21 @@ export function computeMetrics(examples: readonly ScoredExample[]): EvalMetrics 
       ),
       calibration: calibration(
         examples.map((e) => ({ value: e.answers.needs_reply.noul, outcome: e.labels.needs_reply })),
+      ),
+    },
+    reviewRequested: {
+      ...binaryMetrics(
+        examples.map((e) => ({
+          probability: e.answers.review_requested.noul,
+          actual: e.labels.review_requested,
+        })),
+        REVIEW_REQUESTED_THRESHOLD,
+      ),
+      calibration: calibration(
+        examples.map((e) => ({
+          value: e.answers.review_requested.noul,
+          outcome: e.labels.review_requested,
+        })),
       ),
     },
     emailType: {

@@ -20,7 +20,14 @@ const goodExample = {
     hasAttachments: false,
     categories: [],
   },
-  labels: { urgency: 2, importance: 3, needs_reply: true, email_type: 'request', priority: 'P1' },
+  labels: {
+    urgency: 2,
+    importance: 3,
+    needs_reply: true,
+    review_requested: false,
+    email_type: 'request',
+    priority: 'P1',
+  },
   tags: ['request'],
 };
 
@@ -46,6 +53,14 @@ describe('parseExampleLine', () => {
   it('defaults tags to an empty list', () => {
     const { tags: _tags, ...withoutTags } = goodExample;
     expect(parseExampleLine(line(withoutTags), 1).tags).toEqual([]);
+  });
+});
+
+describe('review_requested label', () => {
+  it('is required', () => {
+    const { review_requested: _, ...labels } = goodExample.labels;
+    const error = datasetError(() => parseExampleLine(line({ ...goodExample, labels }), 1));
+    expect(error.message).toContain('labels.review_requested');
   });
 });
 

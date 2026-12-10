@@ -49,11 +49,19 @@ describe('eval report', () => {
     expect(report.evaluated).toBe(examples.length);
     expect(report.results.map((r) => r.id)).toEqual(examples.map((e) => e.id));
     expect(report.answeringModels).toEqual(['mock']);
-    expect(report.questionSetVersion).toBe('v1');
+    expect(report.questionSetVersion).toBe('v2');
     expect(report.scoringVersion).toBe('v1');
     expect(report.usage.inputTokens).toBeGreaterThan(0);
     expect(report.usage.estimatedCostUsd).toBeCloseTo((report.usage.inputTokens / 1e6) * 0.042);
     expect(report.metrics.injection.n).toBeGreaterThanOrEqual(5);
+  });
+
+  it('records review_requested as the predicted probability', async () => {
+    const { run, report } = await reportFor(createMockAnswerer());
+    expect(report.results.map((r) => r.predicted.reviewRequested)).toEqual(
+      run.scored.map((e) => e.answers.review_requested.noul),
+    );
+    expect(report.metrics.reviewRequested.threshold).toBe(0.7);
   });
 
   it('contains no subject, preview, name or address from the dataset', async () => {

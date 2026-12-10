@@ -21,6 +21,7 @@ export function labelsAsAnswers(labels: Labels): JevAnswers {
     urgency: { score: labels.urgency, confidence: 1 },
     importance: { score: labels.importance, confidence: 1 },
     needs_reply: { noul: labels.needs_reply ? 1 : 0 },
+    review_requested: { noul: labels.review_requested ? 1 : 0 },
     email_type: { choice: labels.email_type, confidence: 1 },
   };
 }

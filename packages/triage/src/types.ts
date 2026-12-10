@@ -66,6 +66,7 @@ export interface JevAnswers {
   urgency: JevScoreAnswer;
   importance: JevScoreAnswer;
   needs_reply: { noul: number };
+  review_requested: { noul: number };
   email_type: { choice: string; confidence: number };
 }
 
@@ -93,5 +94,7 @@ export interface Decision {
   confidence: number;
   /** 0–1, Jev's needs_reply answer. */
   replyProbability: number;
+  /** 0–1, Jev's review_requested answer. */
+  reviewProbability: number;
   components: ScoreComponents;
 }

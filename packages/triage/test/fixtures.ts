@@ -30,6 +30,7 @@ export function answers(overrides: Partial<JevAnswers> = {}): JevAnswers {
     urgency: { score: 1.5, confidence: 0.8 },
     importance: { score: 1.5, confidence: 0.8 },
     needs_reply: { noul: 0.1 },
+    review_requested: { noul: 0.05 },
     email_type: { choice: 'fyi', confidence: 0.8 },
     ...overrides,
   };

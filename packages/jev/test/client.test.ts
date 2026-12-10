@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildJevState, JEV_QUESTIONS } from '#triage';
 import { createTypeSafeJev, JEV_PROCESS_CAP, type SystemOneClient } from '../src/client.ts';
+import { mockAnswers } from '../src/mock.ts';
 
 const ctx = { userAddress: 'me@contoso.com', vipSenders: [], now: '2026-10-13T12:00:00.000Z' };
 const state = buildJevState(
@@ -27,6 +28,7 @@ const sdkResult = {
     urgency: { type: 'score', score: 2.4, confidence: 0.8, legend: {}, probabilities: {} },
     importance: { type: 'score', score: 1.1, confidence: 0.6, legend: {}, probabilities: {} },
     needs_reply: { type: 'noul', noul: 0.83 },
+    review_requested: { type: 'noul', noul: 0.77 },
     email_type: { type: 'choice', choice: 'request', confidence: 0.9, probabilities: {} },
   },
 };
@@ -48,6 +50,7 @@ describe('createTypeSafeJev', () => {
         urgency: { score: 2.4, confidence: 0.8 },
         importance: { score: 1.1, confidence: 0.6 },
         needs_reply: { noul: 0.83 },
+        review_requested: { noul: 0.77 },
         email_type: { choice: 'request', confidence: 0.9 },
       },
     });
@@ -93,5 +96,17 @@ describe('createTypeSafeJev', () => {
 
   it('builds a real SDK client without calling it', () => {
     expect(() => createTypeSafeJev({ apiKey: 'k', model: 'jev-1.13.0' })).not.toThrow();
+  });
+});
+
+describe('mockAnswers review_requested', () => {
+  const stateFor = (subject: string) => ({ ...state, email: { ...state.email, subject } });
+
+  it('is high when the subject asks for a review', () => {
+    expect(mockAnswers(stateFor('Please review the Q4 deck')).review_requested.noul).toBe(0.9);
+  });
+
+  it('is low otherwise', () => {
+    expect(mockAnswers(stateFor('Lunch on Friday')).review_requested.noul).toBe(0.05);
   });
 });

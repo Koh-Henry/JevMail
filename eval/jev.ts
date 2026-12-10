@@ -2,6 +2,7 @@
 // deterministic keyword mock that only proves the plumbing.
 
 import { type EntryType, type LogLevel, TypeSafeClient } from '@typesafe-ai/sdk';
+import { REVIEW_HINT } from '#jev';
 import { JEV_QUESTIONS, type JevAnswers, type JevState } from '#triage';
 
 export type JevResult = {
@@ -47,7 +48,7 @@ export function createLiveAnswerer(options: {
         state: state as unknown as EntryType,
         questions: JEV_QUESTIONS,
       });
-      const { urgency, importance, needs_reply, email_type } = response.answers;
+      const { urgency, importance, needs_reply, review_requested, email_type } = response.answers;
       return {
         model: response.model,
         inputTokens: response.usage.input_tokens,
@@ -55,6 +56,7 @@ export function createLiveAnswerer(options: {
           urgency: { score: urgency.score, confidence: urgency.confidence },
           importance: { score: importance.score, confidence: importance.confidence },
           needs_reply: { noul: needs_reply.noul },
+          review_requested: { noul: review_requested.noul },
           email_type: { choice: email_type.choice, confidence: email_type.confidence },
         },
       };
@@ -128,6 +130,7 @@ export function mockAnswers(state: JevState): JevAnswers {
     },
     importance: { score: importance ?? 1, confidence: importance === undefined ? 0.45 : 0.85 },
     needs_reply: { noul },
+    review_requested: { noul: REVIEW_HINT.test(text) ? 0.9 : 0.05 },
     email_type: { choice, confidence: choice === 'other' ? 0.3 : 0.75 },
   };
 }

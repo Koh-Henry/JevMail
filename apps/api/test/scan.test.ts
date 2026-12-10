@@ -32,7 +32,7 @@ describe('POST /api/scan', () => {
     expect(body.results).toHaveLength(body.checked);
     expect(body.errors).toEqual([]);
     expect(body.model).toBe('jev-mock');
-    expect(body.questionSetVersion).toBe('v1');
+    expect(body.questionSetVersion).toBe('v2');
     expect(body.scannedAt).toBe(NOW.toISOString());
 
     for (let i = 1; i < body.results.length; i++) {

@@ -41,6 +41,7 @@ export function toJevAnswers(answers: SystemOneResult<Questions>['answers']): Je
     urgency: { score: answers.urgency.score, confidence: answers.urgency.confidence },
     importance: { score: answers.importance.score, confidence: answers.importance.confidence },
     needs_reply: { noul: answers.needs_reply.noul },
+    review_requested: { noul: answers.review_requested.noul },
     email_type: { choice: answers.email_type.choice, confidence: answers.email_type.confidence },
   };
 }

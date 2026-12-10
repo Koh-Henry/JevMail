@@ -14,6 +14,8 @@ const MARKETING = /\b(newsletter|unsubscribe|webinar|promo\w*)\b|%\s*off\b/;
 const REPLY =
   /\b(can you|please (approve|reply|confirm|review)|need your|question|what do you think)\b/;
 const MAYBE_REPLY = /\b(let me know|would .+ work|any feedback|thoughts\?)/;
+/** Subject or preview asks for a review; shared with the eval mock. Matched on lowercased text. */
+export const REVIEW_HINT = /\b(review|approve|approval|sign off|feedback on|take a look)\b/;
 const TASK = /\bplease (update|send|prepare|submit|fix|add)\b/;
 
 function emailType(text: string, automated: boolean, reply: boolean): EmailType {
@@ -37,6 +39,7 @@ export function mockAnswers(state: JevState): JevAnswers {
     urgency: { score: urgency, confidence: 0.91 },
     importance: { score: importance, confidence: 0.93 },
     needs_reply: { noul: reply ? 0.97 : maybeReply ? 0.55 : 0.06 },
+    review_requested: { noul: REVIEW_HINT.test(text) ? 0.9 : 0.05 },
     email_type: { choice: emailType(text, state.email.sender.automated, reply), confidence: 0.94 },
   };
 }

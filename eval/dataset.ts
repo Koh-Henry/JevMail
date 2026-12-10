@@ -33,6 +33,7 @@ export const LabelsSchema = z.strictObject({
   urgency: LEVEL,
   importance: LEVEL,
   needs_reply: z.boolean(),
+  review_requested: z.boolean(),
   email_type: z.enum(EMAIL_TYPES),
   priority: z.enum(PRIORITIES),
 });

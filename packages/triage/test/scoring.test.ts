@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   type Decision,
   decide,
+  JEV_QUESTIONS,
   type JevAnswers,
   needsReview,
   priorityForScore,
+  QUESTION_SET_VERSION,
   rankDecisions,
   WEIGHTS,
 } from '../src/index.ts';
@@ -33,6 +35,7 @@ describe('decide', () => {
       review: false,
       confidence: 0.9,
       replyProbability: 0.95,
+      reviewProbability: 0.05,
       components: { urgency: 1, importance: 1, needsReply: 1, sender: 0 },
     });
   });
@@ -110,6 +113,25 @@ describe('decide', () => {
       ctx,
     );
     expect(decision.emailType).toBe('other');
+  });
+
+  it('is question set v2 with a review_requested noul question', () => {
+    expect(QUESTION_SET_VERSION).toBe('v2');
+    expect(JEV_QUESTIONS.review_requested.type).toBe('noul');
+  });
+
+  it('clamps the review_requested answer into reviewProbability', () => {
+    const high = decide(message(), answers({ review_requested: { noul: 1.4 } }), ctx);
+    expect(high.reviewProbability).toBe(1);
+    const low = decide(message(), answers({ review_requested: { noul: 0.3 } }), ctx);
+    expect(low.reviewProbability).toBe(0.3);
+  });
+
+  it('throws when review_requested is missing', () => {
+    const { review_requested: _, ...incomplete } = answers();
+    expect(() => decide(message(), incomplete as JevAnswers, ctx)).toThrow(
+      'Jev answers missing: review_requested',
+    );
   });
 
   it('throws on missing answers', () => {

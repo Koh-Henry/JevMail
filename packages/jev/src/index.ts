@@ -10,4 +10,4 @@ export {
   type TypeSafeJevOptions,
   toJevAnswers,
 } from './client.ts';
-export { createMockJev, MOCK_MODEL, mockAnswers } from './mock.ts';
+export { createMockJev, MOCK_MODEL, mockAnswers, REVIEW_HINT } from './mock.ts';
