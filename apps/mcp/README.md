@@ -42,7 +42,7 @@ The first time you ask for your inbox, a browser window opens for Microsoft sign
 ```
 npx jevmail sign-in [--device-code]   sign in to Microsoft
 npx jevmail sign-out                  sign out
-npx jevmail set-key                   store your TypeSafe key, encrypted
+npx jevmail set-key                   store your TypeSafe key in OS-encrypted storage
 npx jevmail clear-key                 remove the stored key
 npx jevmail status                    show sign-in, ranking mode and settings
 ```

@@ -104,7 +104,7 @@ flowchart LR
   subgraph client ["User's computer"]
     AI["AI assistant<br/>Claude Code, Cowork, Cursor, VS Code"]
     MCP["JevMail MCP server<br/>(npx jevmail, stdio)"]
-    STORE["Local data dir<br/>encrypted token cache, settings"]
+    STORE["Local data dir<br/>encrypted token cache"]
   end
   ENTRA["Microsoft Entra ID<br/>(work, school and personal accounts)"]
   GRAPH["Microsoft Graph (mail)"]
@@ -137,7 +137,7 @@ The JevMail owner runs no servers. Mail goes from Microsoft to the user's comput
 | Jev | A TypeSafe key is set and accepted | The pipeline above (`buildJevState`, `JevClient`, `decide`) with question set v2, which adds `review_requested`. |
 | Rules | No key, or TypeSafe rejected the key | `decideByRules` in `#triage`, from deterministic signals only. It is a rough first pass, so rules mode returns each message's preview and the assistant judges priority. |
 
-If Jev fails for one message, that message falls back to the rules and is marked `rankedBy: rules`. Local data (an encrypted token cache and an optional stored key) lives in a per-user folder; see the [user guide](user-guide.md#settings).
+If Jev fails for one message, that message falls back to the rules and is marked `rankedBy: rules`. Local data (an encrypted token cache and an optional stored key) is encrypted by the OS: DPAPI files in a per-user folder on Windows, Keychain on macOS, libsecret on Linux (only placeholder files in the folder); see the [user guide](user-guide.md#settings).
 
 ## Jev integration
 

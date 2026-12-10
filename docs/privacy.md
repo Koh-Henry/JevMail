@@ -20,11 +20,11 @@ JevMail runs on your computer. When you ask your AI assistant to work on your in
 - if you have added a TypeSafe key, sends a minimized summary of each message to TypeSafe so Jev can rank it;
 - changes your mailbox only when you tell your assistant to: it sets Outlook categories (and, if you turn that setting on, the follow-up flag on P1 messages), and saves reply drafts in your Drafts folder. It never sends mail.
 
-The summary sent to TypeSafe contains the subject, preview, sender display name, whether the sender is internal, external or a VIP, whether you are on To or CC, the sender-marked importance, whether there are attachments, and times. It never contains email addresses, message IDs or full message bodies.
+The summary sent to TypeSafe contains exactly these fields: the subject and the message preview, the sender's display name (left out if it contains an email address), whether the sender is internal, external or a VIP, whether the sender looks like an automated address (a yes/no flag worked out from the address, not the address itself), whether you are on To or CC, the sender-marked importance, whether there are attachments, the time the message was received, and the time of the evaluation. The subject and preview are shortened (to 250 and 255 characters), control characters are replaced with spaces, and any email address inside them is replaced with "[email]". It never contains email addresses, message or conversation IDs, other recipients, full message bodies or attachments.
 
 ## Where data is stored
 
-On your computer only. JevMail keeps your Microsoft sign-in tokens and, if you choose, your TypeSafe key in your computer's secure storage (Windows DPAPI, macOS Keychain, Linux libsecret), in the data folder listed below. If secure storage isn't available, tokens stay in memory for the session and are never written unencrypted. JevMail doesn't store your mail. Its logs go to your terminal's error output and contain counts, durations, status codes and model versions, never mail text or addresses.
+On your computer only. JevMail keeps your Microsoft sign-in tokens and, if you choose, your TypeSafe key encrypted by your operating system. On Windows they are DPAPI-encrypted files in the data folder listed below. On macOS they are in the Keychain, and on Linux in libsecret (the Secret Service keyring); on those systems only placeholder files are kept in the data folder. If secure storage isn't available, tokens stay in memory for the session and are never written unencrypted. JevMail doesn't store your mail. Its logs go to your terminal's error output and contain counts, durations, status codes and model versions, never mail text or addresses.
 
 ## Third parties
 
@@ -40,7 +40,9 @@ The publisher keeps nothing. On your computer, JevMail keeps your sign-in and op
 
 - `npx jevmail sign-out` clears the Microsoft sign-in.
 - `npx jevmail clear-key` removes the stored TypeSafe key.
-- Deleting the data folder removes everything JevMail stored:
+- Deleting the data folder then removes the remaining files. On macOS and Linux the secrets live in the Keychain or libsecret, so deleting the folder alone is not enough: run `sign-out` and `clear-key` first.
+
+Data folder per system:
 
 | System | Data folder |
 | --- | --- |

@@ -105,13 +105,13 @@ If Jev fails for one message in Jev mode, that message is ranked by the rules an
 | Data | Goes to | When |
 | --- | --- | --- |
 | Latest Inbox messages (headers and previews), Sent Items conversation IDs and times | Read from Microsoft onto the user's computer | Each triage |
-| Minimized state (subject, preview, sender name, relationship, To/CC role, importance, attachments flag, times; never addresses or IDs) | TypeSafe, with the user's own key | Jev mode, one request per message |
+| Minimized state: subject and preview (shortened, email addresses replaced by `[email]`), sender display name, relationship, automated-sender flag, To/CC role, sender-marked importance, attachments flag, received time and evaluation time; never addresses or IDs | TypeSafe, with the user's own key | Jev mode, one request per message |
 | Ranked list (subject, sender name and address, labels; plus previews in rules mode) | The user's AI assistant | Each triage |
 | Full message text, recipients, attachments | The user's AI assistant | Only when `read_message` or `read_attachment` is called for that message |
 | Category changes and reply drafts | Microsoft | Only when the user agrees |
 | Anything | The JevMail owner | Never |
 
-The JevMail owner runs no servers and collects no telemetry. The TypeSafe key is read from the `TYPESAFE_API_KEY` environment variable or from encrypted local storage (`npx jevmail set-key`) and is never a tool argument.
+The JevMail owner runs no servers and collects no telemetry. The TypeSafe key is read from the `TYPESAFE_API_KEY` environment variable or from OS-encrypted local storage (`npx jevmail set-key`: DPAPI files in the data folder on Windows, Keychain on macOS, libsecret on Linux) and is never a tool argument.
 
 ## Eval exception
 

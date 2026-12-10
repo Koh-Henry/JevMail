@@ -69,7 +69,7 @@ To set options in these clients, add an `"env"` object next to `"args"` (see [Se
 
 ## Sign in
 
-The first time you ask for your inbox, JevMail opens your browser at the Microsoft sign-in page. Sign in and approve the permissions. You have 3 minutes. Your sign-in is saved in encrypted storage on your computer, so you don't need to do it again.
+The first time you ask for your inbox, JevMail opens your browser at the Microsoft sign-in page. Sign in and approve the permissions. You have 3 minutes. Your sign-in is saved in your operating system's encrypted storage (DPAPI on Windows, Keychain on macOS, libsecret on Linux), so you don't need to do it again.
 
 If no browser can open (for example over SSH), run this in a terminal and follow the instructions it prints:
 
@@ -89,7 +89,7 @@ JevMail ranks your mail two ways:
 To add a key, use one of these:
 
 1. **Claude Code plugin settings.** The plugin has an optional "TypeSafe API key" setting. Claude Code keeps it in secure storage.
-2. **`npx jevmail set-key`.** It asks you to paste the key. The prompt shows the key on screen as you paste it, so don't run it while sharing your screen. The key is then stored encrypted on your computer and is never printed or logged. Remove it later with `npx jevmail clear-key`.
+2. **`npx jevmail set-key`.** It asks you to paste the key. The prompt shows the key on screen as you paste it, so don't run it while sharing your screen. The key is then stored encrypted by your operating system (DPAPI on Windows, Keychain on macOS, libsecret on Linux) and is never printed or logged afterwards. Remove it later with `npx jevmail clear-key`.
 3. **`TYPESAFE_API_KEY`.** Set this environment variable for the client (for example in the `"env"` object above).
 
 Never paste your key into the chat. JevMail doesn't accept a key that way. Ask your assistant for the JevMail status to see which mode is active and why.
@@ -110,7 +110,7 @@ Set these as environment variables for the server. In Claude Code, the plugin of
 | `JEVMAIL_VIP_SENDERS` | none | Senders to always treat as important: email addresses or `@domain`, separated by commas, semicolons or spaces. Invalid entries are dropped. |
 | `JEVMAIL_FLAG_P1` | off | Set to `true` to also set Outlook's follow-up flag on P1 messages. JevMail never clears a flag. |
 | `JEVMAIL_SCAN_LIMIT` | `10` | How many of the newest Inbox messages to rank each time. A whole number from 1 to 25. |
-| `JEVMAIL_DATA_DIR` | per-user folder (below) | Where JevMail keeps its encrypted sign-in and key. |
+| `JEVMAIL_DATA_DIR` | per-user folder (below) | Where JevMail keeps its files. On Windows the encrypted sign-in and key are files here; on macOS and Linux they are in the Keychain or libsecret and only placeholder files are here. |
 | `JEVMAIL_CLIENT_ID` | JevMail's own app | The Microsoft app registration to sign in with (see [Use your own app registration](#use-your-own-app-registration)). |
 | `JEVMAIL_LOG_LEVEL` | `warn` | `error`, `warn`, `info` or `silent`. Logs go to stderr and never contain mail text or addresses. |
 
@@ -122,6 +122,8 @@ Default data folder:
 | macOS | `~/Library/Application Support/JevMail` |
 | Linux | `$XDG_STATE_HOME/jevmail`, or `~/.local/state/jevmail` |
 
+To remove everything JevMail stored, run `npx jevmail sign-out` and `npx jevmail clear-key`, then delete the data folder. On macOS and Linux, deleting the folder alone is not enough, because the secrets are in the Keychain or libsecret.
+
 JevMail ranks up to 25 messages per run, reads at most 20,000 characters of a message, and reads attachments up to 5 MB.
 
 ## What leaves your computer
@@ -129,7 +131,7 @@ JevMail ranks up to 25 messages per run, reads at most 20,000 characters of a me
 | Data | Goes to | When |
 | --- | --- | --- |
 | Latest Inbox messages (headers and previews), Sent Items conversation IDs and times | Read from Microsoft onto your computer | Each triage |
-| A minimized summary of each message (subject, preview, sender name, whether the sender is internal, external or a VIP, whether you are on To or CC, importance, attachments flag, times; never email addresses or IDs) | TypeSafe, with your own key | Jev mode, one request per message |
+| A minimized summary of each message: subject and preview (shortened, with any email address in them replaced by "[email]"), sender display name, whether the sender is internal, external or a VIP, a yes/no flag for automated senders, whether you are on To or CC, sender-marked importance, whether there are attachments, the received time and the evaluation time. Never email addresses, IDs, other recipients, full bodies or attachments. | TypeSafe, with your own key | Jev mode, one request per message |
 | The ranked list (subject, sender name and address, labels; plus previews in rules mode) | Your AI assistant | Each triage |
 | Full message text, recipients and attachments | Your AI assistant | Only when it reads that message or attachment |
 | Category changes and reply drafts | Microsoft | Only when you agree |
@@ -182,7 +184,7 @@ If your organization doesn't want a third-party app, register your own and point
 - **"JevMail needs Node.js 22 or later".** Your Node.js is too old or missing. Install the current LTS from <https://nodejs.org>, then restart your AI app.
 - **Sign-in timed out.** JevMail waits 3 minutes. Ask again and finish the browser sign-in sooner, or run `npx jevmail sign-in` (or `--device-code`) in a terminal first.
 - **Your organization says you need admin approval.** Send the [IT admin](#for-it-admins) section to your administrator.
-- **Secure storage isn't available.** On some Linux systems there is no keyring. JevMail then keeps your sign-in in memory only, so you sign in each session, and never writes it unencrypted. `npx jevmail set-key` won't work there; set `TYPESAFE_API_KEY` instead.
+- **Secure storage isn't available.** On some Linux systems there is no keyring (libsecret). JevMail then keeps your sign-in in memory only, so you sign in each session, and never writes it unencrypted. `npx jevmail set-key` won't work there; set `TYPESAFE_API_KEY` instead.
 - **Always in rules mode.** Ask for the JevMail status. It says whether there is no key or TypeSafe rejected it. Check the key, and note that Jev is waitlist-only.
 - **Check the setup from a terminal.** `npx jevmail status` prints the sign-in, ranking and settings state as JSON.
 
