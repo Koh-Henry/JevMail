@@ -6,7 +6,7 @@ on:
   pull_request:
   schedule:
     # Weekly, so new queries find issues in code that hasn't changed.
-    - cron: '17 5 * * 1'
+    - cron: "17 5 * * 1"
 
 permissions:
   contents: read

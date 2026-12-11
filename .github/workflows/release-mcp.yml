@@ -7,7 +7,7 @@ name: Release MCP
 
 on:
   push:
-    tags: ['mcp-v*']
+    tags: ["mcp-v*"]
 
 permissions:
   contents: read
