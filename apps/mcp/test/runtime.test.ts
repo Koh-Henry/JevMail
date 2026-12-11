@@ -20,6 +20,18 @@ function fakeStore(key: string | null): SecureStore {
   };
 }
 
+function mutableStore(initial: string | null) {
+  const state = { key: initial as string | null, failing: false };
+  const store: SecureStore = {
+    ...fakeStore(null),
+    readKey: async () => {
+      if (state.failing) throw Object.assign(new Error('locked'), { name: 'PersistenceError' });
+      return state.key;
+    },
+  };
+  return { state, store };
+}
+
 const jev = {} as JevClient;
 const log = createLogger('silent');
 
@@ -69,6 +81,97 @@ describe('createRuntime', () => {
       log,
     });
     expect(deps.keySource).toBe('stored');
+  });
+
+  it('picks up a newly stored key on refresh and forgets an earlier rejection', async () => {
+    const { state, store } = mutableStore(null);
+    const built = {} as JevClient;
+    const jevFactory = vi.fn(() => built);
+    const { deps } = await createRuntime({
+      config: config({}),
+      secureStore: store,
+      jevFactory,
+      log,
+    });
+    expect(deps.jev).toBeNull();
+    expect(deps.keySource).toBe('none');
+    state.key = 'ts-new';
+    deps.keyState.rejected = true;
+    await deps.refreshKey?.();
+    expect(deps.jev).toBe(built);
+    expect(deps.keySource).toBe('stored');
+    expect(deps.keyState.rejected).toBe(false);
+    expect(jevFactory).toHaveBeenCalledWith('ts-new', 'jev-1.13.0');
+  });
+
+  it('drops a cleared key on refresh', async () => {
+    const { state, store } = mutableStore('ts-old');
+    const { deps } = await createRuntime({
+      config: config({}),
+      secureStore: store,
+      jevFactory: () => jev,
+      log,
+    });
+    expect(deps.keySource).toBe('stored');
+    state.key = null;
+    await deps.refreshKey?.();
+    expect(deps.jev).toBeNull();
+    expect(deps.keySource).toBe('none');
+  });
+
+  it('keeps the same key, and its rejection, when the stored key is unchanged', async () => {
+    const { store } = mutableStore('ts-old');
+    const jevFactory = vi.fn(() => jev);
+    const { deps } = await createRuntime({
+      config: config({}),
+      secureStore: store,
+      jevFactory,
+      log,
+    });
+    deps.keyState.rejected = true;
+    await deps.refreshKey?.();
+    expect(jevFactory).toHaveBeenCalledTimes(1);
+    expect(deps.keyState.rejected).toBe(true);
+    expect(deps.keySource).toBe('stored');
+  });
+
+  it('keeps the current key when the store cannot be read', async () => {
+    const { state, store } = mutableStore('ts-old');
+    const { deps } = await createRuntime({
+      config: config({}),
+      secureStore: store,
+      jevFactory: () => jev,
+      log,
+    });
+    state.failing = true;
+    await deps.refreshKey?.();
+    expect(deps.jev).toBe(jev);
+    expect(deps.keySource).toBe('stored');
+  });
+
+  it('never replaces an env key on refresh', async () => {
+    const { state, store } = mutableStore('ts-stored');
+    const jevFactory = vi.fn(() => jev);
+    const { deps } = await createRuntime({
+      config: config({ TYPESAFE_API_KEY: 'ts-env' }),
+      secureStore: store,
+      jevFactory,
+      log,
+    });
+    state.key = 'ts-other';
+    await deps.refreshKey?.();
+    expect(deps.keySource).toBe('env');
+    expect(jevFactory).toHaveBeenCalledTimes(1);
+    expect(jevFactory).toHaveBeenCalledWith('ts-env', 'jev-1.13.0');
+  });
+
+  it('demo mode has no key refresh', async () => {
+    const { deps } = await createRuntime({
+      config: config({ JEVMAIL_DEMO: 'true' }),
+      secureStore: null,
+      log,
+    });
+    expect(deps.refreshKey).toBeUndefined();
   });
 
   it('an empty client id rejects mailbox calls with not_configured', async () => {

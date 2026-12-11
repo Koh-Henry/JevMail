@@ -36,6 +36,7 @@ export function registerTriageInbox(server: McpServer, deps: ServerDeps): void {
     },
     async (input) => {
       try {
+        await deps.refreshKey?.();
         const { output, keyRejected } = await triageInbox({
           mailbox: await deps.mailbox(),
           jev: deps.jev,

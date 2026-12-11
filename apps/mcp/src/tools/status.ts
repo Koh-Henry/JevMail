@@ -40,6 +40,7 @@ export function registerStatus(server: McpServer, deps: ServerDeps): void {
     },
     async () => {
       try {
+        await deps.refreshKey?.();
         const status = await buildStatus(deps);
         return {
           structuredContent: status,

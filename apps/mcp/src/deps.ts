@@ -11,6 +11,11 @@ export interface ServerDeps {
   account(): Promise<AccountSummary | null>;
   jev: JevClient | null;
   keySource: 'env' | 'stored' | 'none' | 'demo';
+  /**
+   * Re-reads the key stored with `set-key` (or removed with `clear-key`) so a running
+   * server uses it from the next request. Never replaces an environment key. Unset in demo mode.
+   */
+  refreshKey?: () => Promise<void>;
   keyState: { rejected: boolean };
   model: string;
   settings: { vipSenders: readonly string[]; flagP1: boolean; scanLimit: number };

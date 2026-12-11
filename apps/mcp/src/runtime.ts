@@ -93,29 +93,38 @@ export async function createRuntime(options: RuntimeOptions): Promise<Runtime> {
     options.jevFactory ?? ((apiKey: string, model: string) => createTypeSafeJev({ apiKey, model }));
 
   let mailbox: Promise<MailboxProvider> | null = null;
-  return {
-    deps: {
-      ...common,
-      mailbox: () => {
-        mailbox ??= Promise.resolve(
-          createGraphMailbox(
-            createGraphClient({ getToken: () => auth.getToken(MAIL_SCOPES) }),
-            createGraphClient({ getToken: () => auth.getToken(SETTINGS_SCOPES) }),
-          ),
-        );
-        return mailbox;
-      },
-      account: async () => {
-        try {
-          return await auth.account();
-        } catch {
-          return null;
-        }
-      },
-      jev: key === null ? null : jevFactory(key, config.model),
-      keySource: source,
+  // The key behind deps.jev. Compared in memory only; never logged.
+  let keyInUse = key;
+  const deps: ServerDeps = {
+    ...common,
+    mailbox: () => {
+      mailbox ??= Promise.resolve(
+        createGraphMailbox(
+          createGraphClient({ getToken: () => auth.getToken(MAIL_SCOPES) }),
+          createGraphClient({ getToken: () => auth.getToken(SETTINGS_SCOPES) }),
+        ),
+      );
+      return mailbox;
     },
-    auth,
-    store,
+    account: async () => {
+      try {
+        return await auth.account();
+      } catch {
+        return null;
+      }
+    },
+    jev: key === null ? null : jevFactory(key, config.model),
+    keySource: source,
+    refreshKey: async () => {
+      if (deps.keySource === 'env') return;
+      const next = await resolveTypeSafeKey(null, store, log);
+      // An unreadable store keeps the current key; resolveTypeSafeKey has logged it.
+      if (next.unreadable || next.key === keyInUse) return;
+      keyInUse = next.key;
+      deps.jev = next.key === null ? null : jevFactory(next.key, config.model);
+      deps.keySource = next.key === null ? 'none' : 'stored';
+      deps.keyState.rejected = false;
+    },
   };
+  return { deps, auth, store };
 }

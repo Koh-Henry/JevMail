@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { StatusOutputSchema, TriageInboxOutputSchema } from '#contracts';
+import { createMockJev } from '#jev';
 import { createDemoMailbox, type MailboxProvider } from '#mailbox';
 import { SignInError } from '../src/auth/microsoft.ts';
 import { TRIAGE_ROUTINE } from '../src/routine.ts';
@@ -111,6 +112,21 @@ describe('MCP server', () => {
     const result = await client.callTool({ name: 'jevmail_status', arguments: {} });
     const status = StatusOutputSchema.parse(result.structuredContent);
     expect(status.ranking).toMatchObject({ mode: 'rules', reason: 'key_rejected' });
+  });
+
+  it('status and triage pick up a key stored while the server runs', async () => {
+    const deps = makeDeps({ jev: null, keySource: 'none' });
+    deps.refreshKey = vi.fn(async () => {
+      deps.jev = createMockJev();
+      deps.keySource = 'stored';
+    });
+    const client = await connect(deps);
+    const statusResult = await client.callTool({ name: 'jevmail_status', arguments: {} });
+    const status = StatusOutputSchema.parse(statusResult.structuredContent);
+    expect(status.ranking).toMatchObject({ mode: 'jev', reason: null, keySource: 'stored' });
+    const triage = await client.callTool({ name: 'triage_inbox', arguments: {} });
+    expect(TriageInboxOutputSchema.parse(triage.structuredContent).rankedBy).toBe('jev');
+    expect(deps.refreshKey).toHaveBeenCalledTimes(2);
   });
 
   it('status never calls mailbox()', async () => {

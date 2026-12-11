@@ -49,7 +49,7 @@ describe('resolveTypeSafeKey', () => {
       failing,
       createLogger('warn', (l) => lines.push(l)),
     );
-    expect(result).toEqual({ key: null, source: 'none' });
+    expect(result).toEqual({ key: null, source: 'none', unreadable: true });
     expect(lines).toHaveLength(1);
     expect(JSON.parse(lines[0] as string)).toMatchObject({
       level: 'warn',
@@ -57,6 +57,10 @@ describe('resolveTypeSafeKey', () => {
       errName: 'PersistenceError',
     });
     expect(lines[0]).not.toContain('secret-ish');
-    expect(await resolveTypeSafeKey(null, failing)).toEqual({ key: null, source: 'none' });
+    expect(await resolveTypeSafeKey(null, failing)).toEqual({
+      key: null,
+      source: 'none',
+      unreadable: true,
+    });
   });
 });
