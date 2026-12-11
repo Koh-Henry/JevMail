@@ -62,7 +62,7 @@
     "@fluentui/react-icons": "^2.0.347",
     "@microsoft/microsoft-graph-types": "^2.43.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@types/node": "^24.19.2",
+    "@types/node": "^26.6.11",
     "@types/office-js": "^1.0.618",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
