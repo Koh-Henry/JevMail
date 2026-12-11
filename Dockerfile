@@ -2,7 +2,7 @@
 # sources directly (type stripping), so only the add-in has a build step.
 
 # --- Build: install everything and build the add-in into dist/addin ---------------
-FROM node:24-slim AS build
+FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -10,7 +10,7 @@ COPY . .
 RUN npm run build
 
 # --- Runtime: production dependencies, the API sources and the built add-in -------
-FROM node:24-slim AS runtime
+FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS runtime
 ENV NODE_ENV=production \
     API_HOST=0.0.0.0 \
     API_PORT=3001

@@ -1,0 +1,52 @@
+# Weekly dependency updates. Minor and patch updates arrive grouped, one PR per
+# group; major updates arrive one PR each. A 7-day cooldown skips releases younger
+# than a week, which keeps a freshly compromised version out. Security updates
+# are not delayed by the cooldown.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      production-dependencies:
+        dependency-type: production
+        update-types: [minor, patch]
+      development-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns: ['*']
+
+  # Keeps the pinned node:24-slim digest current. Node stays on the 24 LTS line;
+  # moving to a new major is a deliberate change, not a weekly update.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+    ignore:
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
