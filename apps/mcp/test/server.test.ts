@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { StatusOutputSchema, TriageInboxOutputSchema } from '#contracts';
+import { createDemoMailbox, type MailboxProvider } from '#mailbox';
 import { SignInError } from '../src/auth/microsoft.ts';
 import { TRIAGE_ROUTINE } from '../src/routine.ts';
 import { UNTRUSTED_NOTICE } from '../src/untrusted.ts';
-import { connect, makeDeps } from './helpers.ts';
+import { connect, makeDeps, NOW } from './helpers.ts';
 
 function textOf(result: unknown): string {
   const content = (result as { content: { type: string; text: string }[] }).content;
@@ -30,6 +31,33 @@ describe('MCP server', () => {
     expect(text.startsWith(`Checked ${output.checked} messages. Ranked by Jev (jev-mock).`)).toBe(
       true,
     );
+  });
+
+  it('decides a personal account after the first sign-in reaches the mailbox', async () => {
+    // First use: nothing is cached until the mailbox call signs in, then the account is personal.
+    const demo = createDemoMailbox(NOW);
+    let signedIn = false;
+    const mailbox: MailboxProvider = {
+      ...demo,
+      getProfile: async () => {
+        await new Promise((r) => setTimeout(r, 5));
+        signedIn = true;
+        return demo.getProfile();
+      },
+    };
+    const client = await connect(
+      makeDeps({
+        mailbox: async () => mailbox,
+        account: async () =>
+          signedIn ? { username: 'you@example.org', accountType: 'personal' } : null,
+        jev: null,
+        keySource: 'none',
+      }),
+    );
+    const result = await client.callTool({ name: 'triage_inbox', arguments: {} });
+    const output = TriageInboxOutputSchema.parse(result.structuredContent);
+    expect(output.messages.length).toBeGreaterThan(0);
+    expect(output.messages.some((m) => m.senderRelationship === 'internal')).toBe(false);
   });
 
   it('says rules ranked it when there is no key', async () => {

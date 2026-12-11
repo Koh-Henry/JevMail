@@ -5,7 +5,13 @@ import { createDemoMailbox } from '#mailbox';
 import { isKeyRejected, triageInbox } from '../src/triageInbox.ts';
 
 const NOW = new Date('2026-10-13T12:00:00.000Z');
-const base = { limit: 10, vipSenders: [], personalAccount: false, now: NOW, concurrency: 4 };
+const base = {
+  limit: 10,
+  vipSenders: [],
+  personalAccount: async () => false,
+  now: NOW,
+  concurrency: 4,
+};
 const unauthorized = Object.assign(new Error('unauthorized'), { status: 401 });
 const overloaded = Object.assign(new Error('overloaded'), { status: 529 });
 
@@ -160,11 +166,32 @@ describe('triageInbox', () => {
     }
   });
 
+  it('asks whether the account is personal only after the mailbox answered', async () => {
+    const demo = createDemoMailbox(NOW);
+    const order: string[] = [];
+    await triageInbox({
+      ...base,
+      mailbox: {
+        ...demo,
+        getProfile: async () => {
+          order.push('profile');
+          return demo.getProfile();
+        },
+      },
+      jev: null,
+      personalAccount: async () => {
+        order.push('account');
+        return false;
+      },
+    });
+    expect(order).toEqual(['profile', 'account']);
+  });
+
   it('never marks anyone internal on a personal account', async () => {
     for (const jev of [null, createMockJev()]) {
       const { output } = await triageInbox({
         ...base,
-        personalAccount: true,
+        personalAccount: async () => true,
         mailbox: createDemoMailbox(NOW),
         jev,
       });

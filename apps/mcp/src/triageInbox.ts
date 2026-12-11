@@ -31,7 +31,11 @@ export interface TriageInboxOptions {
   jev: JevClient | null;
   limit: number;
   vipSenders: readonly string[];
-  personalAccount: boolean;
+  /**
+   * Asked once the mailbox has answered: on first use the account is cached only after
+   * the mailbox calls sign in.
+   */
+  personalAccount: () => Promise<boolean>;
   now: Date;
   /** Maximum Jev requests in flight. */
   concurrency: number;
@@ -101,7 +105,7 @@ export async function triageInbox(
     userAddress: profile.address,
     vipSenders,
     now: now.toISOString(),
-    personalAccount,
+    personalAccount: await personalAccount(),
   };
 
   const byRules = (): Ranked[] =>

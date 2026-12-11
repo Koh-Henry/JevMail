@@ -41,7 +41,7 @@ export function registerTriageInbox(server: McpServer, deps: ServerDeps): void {
           jev: deps.jev,
           limit: input.limit ?? deps.settings.scanLimit,
           vipSenders: deps.settings.vipSenders,
-          personalAccount: (await deps.account())?.accountType === 'personal',
+          personalAccount: async () => (await deps.account())?.accountType === 'personal',
           now: deps.clock(),
           concurrency: deps.jevConcurrency,
         });
