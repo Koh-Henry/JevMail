@@ -8,37 +8,50 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run; runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Verify npm registry signatures and provenance
+        run: npm audit signatures
       - run: npm run check
       - run: npm run build
 
   mcp-package:
     needs: check
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         node: [22, 24]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
       - name: Capture the matrix Node path
         id: matrix-node
         shell: bash
         run: echo "node=$(node -p process.execPath)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -46,4 +59,105 @@ jobs:
       - run: npm run build:mcp
       - name: Smoke-test the package on the matrix Node
         shell: bash
-        run: npm run smoke:mcp -- --node "${{ steps.matrix-node.outputs.node }}"
+        env:
+          MATRIX_NODE: ${{ steps.matrix-node.outputs.node }}
+        run: npm run smoke:mcp -- --node "$MATRIX_NODE"
+
+  # Builds the production image and starts it with placeholder Entra settings and
+  # mock Jev, then waits for the image's own HEALTHCHECK and checks the add-in is served.
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          push: false
+          tags: jevmail:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start the image and wait for it to report healthy
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --detach --name jevmail --publish 127.0.0.1:3001:3001 \
+            --env ENTRA_ADDIN_CLIENT_ID=00000000-0000-0000-0000-000000000001 \
+            --env ENTRA_API_CLIENT_ID=00000000-0000-0000-0000-000000000002 \
+            --env ENTRA_API_CLIENT_SECRET=ci-placeholder \
+            --env JEV_MODE=mock \
+            jevmail:ci
+          status=starting
+          for _ in $(seq 1 45); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' jevmail)"
+            running="$(docker inspect --format '{{.State.Running}}' jevmail)"
+            if [ "$status" = healthy ] || [ "$running" != true ]; then break; fi
+            sleep 2
+          done
+          echo "Container health: $status"
+          test "$status" = healthy
+      - name: Check the API and the add-in respond
+        shell: bash
+        run: |
+          set -euo pipefail
+          health="$(curl --fail --silent --show-error http://127.0.0.1:3001/api/health)"
+          echo "$health"
+          echo "$health" | grep -q '"status":"ok"'
+          echo "$health" | grep -q '"mode":"live"'
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3001/taskpane.html
+      - name: Show the container log
+        if: always()
+        run: docker logs jevmail || true
+
+  # Builds the production manifest for a placeholder origin and validates it with
+  # Microsoft's validator. The production (-p) check also downloads the icons from
+  # the origin, so it can only run once the add-in is hosted.
+  manifest:
+    name: Outlook manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run manifest:build -- --origin https://jevmail.example.com --version 1.0.0.0
+      - run: npx --no-install office-addin-manifest validate dist/manifest/manifest.xml
+
+  # Fails a pull request that adds a dependency with a known vulnerability.
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+
+  # The single check that branch protection requires. It fails if any job above
+  # failed or was cancelled; a skipped job (dependency review on main) is fine.
+  result:
+    name: CI result
+    if: always()
+    needs: [check, mcp-package, docker, manifest, dependency-review]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if a required job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo "All CI jobs passed."
