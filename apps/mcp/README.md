@@ -21,9 +21,9 @@ Cursor, VS Code, Claude Desktop and other MCP clients:
 { "mcpServers": { "jevmail": { "command": "npx", "args": ["-y", "jevmail@0.1.0"] } } }
 ```
 
-(VS Code uses a `servers` key in `.vscode/mcp.json` instead of `mcpServers`.)
+(VS Code uses a `servers` key in `.vscode/mcp.json` instead of `mcpServers`. On Windows, if your app can't start `npx`, use `"command": "cmd", "args": ["/c", "npx", "-y", "jevmail@0.1.0"]`.)
 
-The first time you ask for your inbox, a browser window opens for Microsoft sign-in. On a machine with no browser, run `npx jevmail sign-in --device-code`.
+The first time you ask for your inbox, a browser window opens for Microsoft sign-in. On a machine with no browser (for example over SSH), your assistant shows a Microsoft sign-in link and a code instead: open the link on any device, enter the code, then ask again.
 
 ## Tools
 
@@ -33,7 +33,7 @@ The first time you ask for your inbox, a browser window opens for Microsoft sign
 | `read_message` | Returns one message's text, recipients and attachment list. |
 | `read_attachment` | Returns one attachment of up to 5 MB. |
 | `apply_labels` | Sets `Jev ·` categories on messages; keeps your own categories. |
-| `create_reply_draft` | Saves a reply to the sender in your Drafts folder. |
+| `create_reply_draft` | Saves a reply in your Drafts folder, with Outlook's Reply (to the sender, or their Reply-To address). |
 | `set_up_categories` | Creates the colored `Jev ·` categories. |
 | `jevmail_status` | Shows the account, ranking mode and settings. |
 
@@ -46,6 +46,8 @@ npx jevmail set-key                   store your TypeSafe key in OS-encrypted st
 npx jevmail clear-key                 remove the stored key
 npx jevmail status                    show sign-in, ranking mode and settings
 ```
+
+A key stored or removed here is used from your AI app's next request. A terminal sign-in reaches your AI app only through secure storage. Terminal commands don't see settings from your AI app's configuration: if you set `JEVMAIL_CLIENT_ID` or `JEVMAIL_DATA_DIR` there, set them in the terminal too.
 
 ## Settings
 

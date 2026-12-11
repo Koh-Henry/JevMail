@@ -2,7 +2,7 @@
 
 JevMail ranks your Outlook inbox with [Jev](docs/jev.md) from TypeSafe AI, in two forms:
 
-- **For AI assistants.** A local MCP server and Claude plugin. Ask Claude Code, Cowork, Cursor or VS Code to go through your inbox: it ranks your mail P1 to P4, labels it, reviews what needs review and saves reply drafts in Outlook. It never sends mail. Without a TypeSafe key it ranks with built-in rules and the assistant judges the rest.
+- **For AI assistants.** A local MCP server and Claude plugin. Ask Claude Code, Cowork, Cursor or VS Code to go through your inbox: it ranks your mail P1 to P4, labels it, reviews what needs review and saves reply drafts in Outlook. It never sends mail. Without a TypeSafe key it ranks with built-in rules, and the assistant judges priority and which messages need a reply from their previews.
 - **Outlook add-in.** A task pane for Microsoft 365 work and school accounts that ranks your latest messages and lets you apply categories.
 
 JevMail runs on your computer and has no server of its own: the publisher sees none of your mail ([privacy policy](docs/privacy.md)).
@@ -23,6 +23,8 @@ Other MCP clients (Cursor, VS Code, Claude Desktop):
 ```json
 { "mcpServers": { "jevmail": { "command": "npx", "args": ["-y", "jevmail@0.1.0"] } } }
 ```
+
+On Windows, if your app can't start `npx`, use `"command": "cmd", "args": ["/c", "npx", "-y", "jevmail@0.1.0"]`.
 
 Setup for each client, sign-in, adding a TypeSafe key and notes for IT admins are in the [user guide](docs/user-guide.md).
 

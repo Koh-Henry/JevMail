@@ -1,6 +1,6 @@
 # JevMail privacy policy
 
-**Effective date:** 2026-12-09
+**Effective date:** 2026-12-11
 
 ## Who this covers
 
@@ -30,7 +30,7 @@ On your computer only. JevMail keeps your Microsoft sign-in tokens and, if you c
 
 - **Microsoft.** You sign in with Microsoft, and JevMail reads and changes your mailbox through Microsoft Graph with the permissions you approve (`Mail.ReadWrite`, `User.Read`, `offline_access`, and `MailboxSettings.ReadWrite` only if you set up category colors). Microsoft's privacy statement applies.
 - **TypeSafe.** Only if you add your own TypeSafe API key, JevMail sends the minimized summary above to TypeSafe, using your key. Without a key, nothing goes to TypeSafe. TypeSafe's terms and privacy policy apply.
-- **Your AI assistant's provider.** Whatever JevMail returns to your AI assistant (the ranked list, and message text or attachments you ask it to read) is processed by that assistant and its provider (for example Anthropic for Claude, or the provider behind Cursor or VS Code), under their terms. Check your assistant's data settings.
+- **Your AI assistant's provider.** Whatever JevMail returns to your AI assistant (the ranked list, message text or attachments you ask it to read, and Microsoft's sign-in link and code when no browser can open for sign-in) is processed by that assistant and its provider (for example Anthropic for Claude, or the provider behind Cursor or VS Code), under their terms. Check your assistant's data settings.
 
 JevMail doesn't sell your data or share it with anyone else.
 

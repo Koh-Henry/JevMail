@@ -83,11 +83,13 @@ The deciding factor is privacy: with Option A, the server alone holds Graph toke
 
 ## Action Items
 
-1. [ ] Implement `config.ts`, `app.ts` and `server.ts` with injectable mailbox and Jev clients.
-2. [ ] Implement `auth/verifyToken.ts` and `auth/obo.ts`, with tests for each rejection path.
-3. [ ] Configure helmet CSP for Office.js, Microsoft login and Outlook frame ancestors.
-4. [ ] Add a Dockerfile and deployment notes before the first hosted environment.
+1. [x] Implement `config.ts`, `app.ts` and `server.ts` with injectable mailbox and Jev clients.
+2. [x] Implement `auth/verifyToken.ts` and `auth/obo.ts`, with tests for each rejection path.
+3. [x] Configure helmet CSP for Office.js, Microsoft login and Outlook frame ancestors.
+4. [ ] Add a Dockerfile and deployment notes before the first hosted environment. (The Dockerfile exists; the deployment notes are still to write.)
 
 ## Amendment (2026-12-10)
 
 The MCP package (`dist/mcp`) is the one part with a build step, because Node doesn't strip types inside `node_modules`. The API still runs TypeScript directly. See [ADR-0006](0006-mcp-server-and-claude-plugin.md).
+
+The API now reaches Graph through the Graph client shared with the MCP server (`packages/mailbox`). That client treats Microsoft's "malformed ID" error (400 `ErrorInvalidIdMalformed`) as not found, so `POST /api/apply` answers a garbled message ID with 404 `not_found` instead of 502 `graph_error`.

@@ -85,7 +85,7 @@ The server offers seven tools. Each has a title and a `readOnlyHint` or `destruc
 | `read_message` | Read message | Returns one message's text (plain text, capped at 20,000 characters), its To and CC recipients and its attachment list. | read-only |
 | `read_attachment` | Read attachment | Returns one file attachment of up to 5 MB. Text-like files come back as text, PDFs and images as embedded resources, other types as a note to open the file in Outlook. | read-only |
 | `apply_labels` | Apply labels | For up to 25 messages, sets JevMail's `Jev ·` categories from a priority and reply state the assistant passes in. Keeps the user's own categories, flags P1 messages when that setting is on, never clears a flag. | not read-only, not destructive, idempotent |
-| `create_reply_draft` | Save reply as draft | Saves a reply to the sender of one message, with text the assistant wrote, in Outlook's Drafts folder. Reply to sender only; the tool has no recipient input and no code path sends. | not read-only, not destructive |
+| `create_reply_draft` | Save reply as draft | Saves a reply to one message, with text the assistant wrote, in Outlook's Drafts folder. It uses Outlook's Reply (`createReply`), so the draft goes to the sender, or to the Reply-To address the sender set if there is one, and never to everyone on the thread. The tool has no recipient input and no code path sends; the user reviews the recipients before sending. | not read-only, not destructive |
 | `set_up_categories` | Set up category colors | Creates the six colored `Jev ·` categories. Asks for the extra `MailboxSettings.ReadWrite` permission only at this point. | not read-only, not destructive, idempotent |
 | `jevmail_status` | JevMail status | Shows who is signed in, the ranking mode and why, the pinned model and the settings. | read-only |
 
@@ -96,9 +96,9 @@ The server also offers an MCP prompt, `triage_inbox_routine`, with the same rout
 | Mode | When | How |
 | --- | --- | --- |
 | Jev | A TypeSafe key is set and TypeSafe accepts it | The existing pipeline (`buildJevState`, `JevClient`, `decide`) with question set v2. |
-| Rules | No key, or TypeSafe rejected the key (401) | `decideByRules` in `#triage`, using deterministic signals only: VIP sender, internal or external, To or CC, sender-marked importance, automated-sender hints, attachments, already replied. It gives a coarse P1-P4 and has its own `RULES_VERSION`. |
+| Rules | No key, TypeSafe rejected the key (401), or Jev didn't respond for any message. Also per message, when Jev didn't answer that message. | `decideByRules` in `#triage`, using deterministic signals only: VIP sender, internal or external, To or CC, sender-marked importance, automated-sender hints, already replied. It gives a priority (P1-P4) only, with no reply state and no suggested action, and has its own `RULES_VERSION`. |
 
-If Jev fails for one message in Jev mode, that message is ranked by the rules and marked `rankedBy: rules`. In rules mode, `triage_inbox` includes each message's preview and the assistant judges the priority itself. `jevmail_status` says why rules mode is active.
+If Jev fails for one message in Jev mode, that message is ranked by the rules and marked `rankedBy: rules`, and the result's first line says how many messages the rules ranked. Every rules-ranked message comes with its preview, a null reply state and no action, and the assistant judges its priority, and whether it needs a reply, from the preview. `jevmail_status` says why rules mode is active (no key, or key rejected); a triage in which Jev didn't respond says so in its first line.
 
 ## Where data goes
 
@@ -108,6 +108,7 @@ If Jev fails for one message in Jev mode, that message is ranked by the rules an
 | Minimized state: subject and preview (shortened, email addresses replaced by `[email]`), sender display name, relationship, automated-sender flag, To/CC role, sender-marked importance, attachments flag, received time and evaluation time; never addresses or IDs | TypeSafe, with the user's own key | Jev mode, one request per message |
 | Ranked list (subject, sender name and address, labels; plus previews in rules mode) | The user's AI assistant | Each triage |
 | Full message text, recipients, attachments | The user's AI assistant | Only when `read_message` or `read_attachment` is called for that message |
+| Microsoft's sign-in link and a one-time sign-in code | The user's AI assistant | Only when sign-in is needed and no browser can open (device-code sign-in) |
 | Category changes and reply drafts | Microsoft | Only when the user agrees |
 | Anything | The JevMail owner | Never |
 
@@ -124,12 +125,12 @@ ADR-0005 says to re-run the eval before changing the question set. Question set 
 - The launcher depends on the Node runtime findings above.
 - Local only: the server reaches clients that launch programs, not Claude chat.
 - **Node 22 or later is required.** People on older Node get the launcher's "JevMail needs Node.js 22 or later..." message and must upgrade before JevMail works. Some will stop there.
-- **Rules mode is weak today.** On the 43-message eval set, JevMail's rules matched the expected priority for 20.9% of messages (9 of 43). They never assign P1 and put most mail at P3. The mock Jev scored 58.1%, but that is a simulation and says nothing about how real Jev performs. Tuning the rule weights is a follow-up. Until then the assistant is expected to judge priority from the previews.
+- **Rules mode is weak today.** On the 43-message eval set, JevMail's rules matched the expected priority for 20.9% of messages (9 of 43). They never assign P1 and put most mail at P3. The mock Jev scored 58.1%, but that is a simulation and says nothing about how real Jev performs. Tuning the rule weights is a follow-up. Until then the assistant is expected to judge priority, and whether a reply is needed, from the previews.
 - Most strangers will start in rules mode, because Jev is waitlist-only.
 - Many organizations require admin approval for `Mail.ReadWrite`, so some users will need their IT team (see the user guide).
 
 ## Action Items
 
 1. [ ] Owner runs the probe in Claude Code and Cowork and fills in the findings table.
-2. [ ] Move shared mailbox and Jev code into `packages/`.
-3. [ ] Build `apps/mcp` and the plugin launcher.
+2. [x] Move shared mailbox and Jev code into `packages/`.
+3. [x] Build `apps/mcp` and the plugin launcher.
