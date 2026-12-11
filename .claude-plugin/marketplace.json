@@ -1,0 +1,11 @@
+{
+  "name": "jevmail",
+  "owner": { "name": "Koh-Henry" },
+  "plugins": [
+    {
+      "name": "jevmail",
+      "source": "./plugin",
+      "description": "Triage your Outlook inbox: rank mail with Jev or JevMail's rules, label it, review what needs review and save reply drafts. Never sends mail."
+    }
+  ]
+}

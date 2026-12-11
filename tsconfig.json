@@ -1,7 +1,15 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": true
   },
-  "include": ["vitest.config.ts", "apps/addin/vite.config.ts"]
+  "include": [
+    "vitest.config.ts",
+    "apps/addin/vite.config.ts",
+    "apps/mcp/vite.config.ts",
+    "scripts/**/*.ts",
+    "plugin/launcher.mjs"
+  ]
 }

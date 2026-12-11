@@ -1,0 +1,22 @@
+# Rebuilt inside the image
+node_modules
+dist
+coverage
+*.log
+*.tsbuildinfo
+.vite
+
+# Secrets and local configuration
+.env*
+
+# Evaluation data can contain real mail
+eval/datasets
+eval/reports
+
+# Not needed in the image
+.git
+.github
+.idea
+.vscode
+.DS_Store
+Thumbs.db

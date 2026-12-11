@@ -1,0 +1,47 @@
+{
+  "name": "jevmail",
+  "version": "0.1.0",
+  "description": "Triage your Outlook inbox: rank mail with Jev or JevMail's rules, label it, review what needs review and save reply drafts. Never sends mail.",
+  "author": { "name": "Koh-Henry" },
+  "homepage": "https://github.com/Koh-Henry/JevMail",
+  "repository": "https://github.com/Koh-Henry/JevMail",
+  "license": "Apache-2.0",
+  "keywords": ["outlook", "email", "triage", "microsoft-365", "jev"],
+  "privacyPolicyUrl": "https://github.com/Koh-Henry/JevMail/blob/main/docs/privacy.md",
+  "documentationUrl": "https://github.com/Koh-Henry/JevMail/blob/main/docs/user-guide.md",
+  "supportUrl": "https://github.com/Koh-Henry/JevMail/issues",
+  "icon": "assets/icon.png",
+  "userConfig": {
+    "typesafe_api_key": {
+      "type": "string",
+      "title": "TypeSafe API key (optional)",
+      "description": "Your TypeSafe API key, which turns on Jev ranking; leave it empty to use JevMail's built-in rules.",
+      "required": false,
+      "default": "",
+      "sensitive": true
+    },
+    "vip_senders": {
+      "type": "string",
+      "title": "VIP senders",
+      "description": "Comma-separated email addresses or domains whose messages are always treated as important.",
+      "required": false,
+      "default": ""
+    },
+    "flag_p1": {
+      "type": "boolean",
+      "title": "Flag P1 messages",
+      "description": "Also set the Outlook follow-up flag on messages ranked P1.",
+      "required": false,
+      "default": false
+    },
+    "scan_limit": {
+      "type": "number",
+      "title": "Messages per triage",
+      "description": "How many of the newest inbox messages to rank in one triage run.",
+      "required": false,
+      "default": 10,
+      "min": 1,
+      "max": 25
+    }
+  }
+}

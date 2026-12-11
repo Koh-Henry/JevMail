@@ -40,6 +40,11 @@ flowchart LR
 | API | `apps/api` | Verifies Entra tokens, exchanges them On-Behalf-Of for Graph tokens, reads mail, calls Jev, applies categories. Serves the built add-in in production. |
 | Contracts | `packages/contracts` | Zod schemas and types for every `/api` request and response, imported as `#contracts` by both sides. |
 | Triage | `packages/triage` | Pure decision logic, imported as `#triage`: Jev question set, state minimization, deterministic signals, scoring, reply state, category mapping. No I/O. |
+| Common | `packages/common` | Small helpers shared by the API and the MCP server: the concurrency pool. (The shared `MailboxError` lives in `packages/mailbox`.) |
+| Mailbox | `packages/mailbox` | `#mailbox`: the `MailboxProvider` interface, the Microsoft Graph client and provider, and demo fixtures. Takes a `getToken` function, so it doesn't care how the user signed in. |
+| Jev client | `packages/jev` | `#jev`: the `JevClient` interface, the TypeSafe client and the mock. |
+| MCP server | `apps/mcp` | The local MCP server and CLI (`jevmail`): seven tools, Microsoft sign-in, TypeSafe key lookup, encrypted local storage. Built to JavaScript and published to npm. |
+| Claude plugin | `plugin` | The Claude plugin: manifest, `.mcp.json`, launcher and the `triage-inbox` skill. Listed through `.claude-plugin/marketplace.json`. |
 | Eval harness | `eval` | Runs the question set against labeled datasets to tune weights and thresholds for the pinned model. |
 | Manifest | `manifest/manifest.xml` | Add-in only (XML) manifest: a Message Read button that opens the task pane, with no-item-context support. |
 
@@ -89,6 +94,50 @@ sequenceDiagram
 ### Set up category colors (optional)
 
 `POST /api/categories/provision` creates the six `Jev ·` master categories (P1 Critical, P2 High, P3 Normal, P4 Low, Needs Reply, Waiting on Others) with preset colors. It needs the delegated `MailboxSettings.ReadWrite` permission. Without that consent the rest of JevMail still works; the categories just appear without color.
+
+## JevMail for AI assistants
+
+The same triage logic also runs as a local MCP server, so an AI assistant such as Claude Code, Cowork, Cursor or VS Code can rank the inbox, label mail, review messages and save reply drafts. The user installs it from a plugin marketplace or from npm, signs in to Microsoft once in a browser (or, where no browser can open, with a code entered on another device), and talks to their assistant. The decision is in [ADR-0006](adr/0006-mcp-server-and-claude-plugin.md); setup and privacy are in the [user guide](user-guide.md) and the [privacy policy](privacy.md).
+
+```mermaid
+flowchart LR
+  subgraph client ["User's computer"]
+    AI["AI assistant<br/>Claude Code, Cowork, Cursor, VS Code"]
+    MCP["JevMail MCP server<br/>(npx jevmail, stdio)"]
+    STORE["Local data dir<br/>encrypted token cache"]
+  end
+  ENTRA["Microsoft Entra ID<br/>(work, school and personal accounts)"]
+  GRAPH["Microsoft Graph (mail)"]
+  JEV["TypeSafe Jev<br/>(user's own key, optional)"]
+  AI <-->|"MCP over stdio"| MCP
+  MCP --- STORE
+  MCP -->|"sign-in in the system browser, or with a code"| ENTRA
+  MCP -->|"delegated reads, categories, drafts"| GRAPH
+  MCP -->|"minimized message state"| JEV
+```
+
+The JevMail owner runs no servers. Mail goes from Microsoft to the user's computer. A minimized summary goes to TypeSafe only when the user has a key. The assistant sees only what the tools return.
+
+### Tools
+
+| Tool | Title | What it does | Annotations |
+| --- | --- | --- | --- |
+| `triage_inbox` | Triage inbox | Ranks the latest Inbox messages (10 by default, 25 at most). Changes nothing. | read-only |
+| `read_message` | Read message | Returns one message's text (capped at 20,000 characters), recipients and attachment list. | read-only |
+| `read_attachment` | Read attachment | Returns one attachment of up to 5 MB, as text or an embedded resource where possible. | read-only |
+| `apply_labels` | Apply labels | Sets `Jev ·` categories for up to 25 messages; keeps the user's own categories and never clears a flag. | not read-only, not destructive, idempotent |
+| `create_reply_draft` | Save reply as draft | Saves a reply in Outlook's Drafts folder with Outlook's Reply, so it goes to the sender (or the sender's Reply-To address). No recipient input; nothing is ever sent. | not read-only, not destructive |
+| `set_up_categories` | Set up category colors | Creates the six colored `Jev ·` categories (asks for `MailboxSettings.ReadWrite`). | not read-only, not destructive, idempotent |
+| `jevmail_status` | JevMail status | Shows the signed-in account, ranking mode and settings. | read-only |
+
+### Ranking modes
+
+| Mode | When | How |
+| --- | --- | --- |
+| Jev | A TypeSafe key is set and accepted | The pipeline above (`buildJevState`, `JevClient`, `decide`) with question set v2, which adds `review_requested`. |
+| Rules | No key, TypeSafe rejected the key, or Jev didn't respond; also per message, when Jev didn't answer that message | `decideByRules` in `#triage`, from deterministic signals only. It gives a priority only, with no reply state or suggested action, and it is a rough first pass, so rules mode returns each message's preview and the assistant judges priority and whether a reply is needed. |
+
+If Jev fails for one message, that message falls back to the rules and is marked `rankedBy: rules`, and the result's first line says how many messages the rules ranked. Local data (an encrypted token cache and an optional stored key) is encrypted by the OS: DPAPI files in a per-user folder on Windows, Keychain on macOS, libsecret on Linux (only placeholder files in the folder); see the [user guide](user-guide.md#settings).
 
 ## Jev integration
 
@@ -183,10 +232,11 @@ Evaluation datasets are JSONL files in `eval/datasets/`. Only files named `*.syn
 
 ## Roadmap
 
-1. **v0.2 (this scaffold):** on-demand scan, apply and override labels, category colors, settings, demo mode, eval harness.
+1. **Now (0.1.0):** the Outlook add-in (on-demand scan, apply and override labels, category colors, settings, demo mode), the eval harness, and JevMail for AI assistants: the local MCP server, its npm package and the Claude plugin.
 2. **Scale-out:** Redis for rate limits and the On-Behalf-Of token cache; Postgres only if tenant admin settings or feedback history are needed.
 3. **Background triage (opt-in):** Graph change notifications, delta queries and a worker, so new mail is labeled without opening the task pane.
-4. **Reach:** Outlook mobile, a unified JSON manifest alongside the XML one once Microsoft supports it on Mac and mobile, and Microsoft Marketplace submission.
+4. **Hosted MCP server:** the server is transport-independent, so a hosted version (Streamable HTTP inside the API, OAuth with PKCE and a sign-in bridge, because Entra doesn't offer dynamic client registration) is a later step. It would also make JevMail reachable from chat clients that only connect to hosted servers.
+5. **Reach:** Outlook mobile, a unified JSON manifest alongside the XML one once Microsoft supports it on Mac and mobile, and Microsoft Marketplace submission.
 
 ## Decision records
 
@@ -195,3 +245,4 @@ Evaluation datasets are JSONL files in `eval/datasets/`. Only files named `*.syn
 - [ADR-0003: XML manifest with nested app authentication](adr/0003-xml-manifest-and-naa.md)
 - [ADR-0004: Stateless Fastify API with On-Behalf-Of](adr/0004-stateless-fastify-api-with-obo.md)
 - [ADR-0005: Jev integration](adr/0005-jev-integration.md)
+- [ADR-0006: MCP server and Claude plugin](adr/0006-mcp-server-and-claude-plugin.md)

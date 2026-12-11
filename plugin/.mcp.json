@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "jevmail": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/launcher.mjs", "jevmail@0.1.0"],
+      "env": {
+        "TYPESAFE_API_KEY": "${user_config.typesafe_api_key}",
+        "JEVMAIL_VIP_SENDERS": "${user_config.vip_senders}",
+        "JEVMAIL_FLAG_P1": "${user_config.flag_p1}",
+        "JEVMAIL_SCAN_LIMIT": "${user_config.scan_limit}"
+      }
+    }
+  }
+}

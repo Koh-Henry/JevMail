@@ -1,0 +1,53 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Koh-Henry/jevmail",
+  "title": "JevMail",
+  "description": "Triage your Outlook inbox with Jev or built-in rules: rank, label, review, draft replies.",
+  "repository": { "url": "https://github.com/Koh-Henry/JevMail", "source": "github" },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "jevmail",
+      "version": "0.1.0",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "TYPESAFE_API_KEY",
+          "description": "TypeSafe API key that turns on Jev ranking. Leave unset to use built-in rules.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": true
+        },
+        {
+          "name": "JEVMAIL_VIP_SENDERS",
+          "description": "Comma-separated email addresses or domains that are always treated as important.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        },
+        {
+          "name": "JEVMAIL_FLAG_P1",
+          "description": "Set to true to also flag P1 messages in Outlook.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        },
+        {
+          "name": "JEVMAIL_SCAN_LIMIT",
+          "description": "How many of the newest inbox messages to rank per triage (1 to 25, default 10).",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        },
+        {
+          "name": "JEVMAIL_CLIENT_ID",
+          "description": "Microsoft Entra app client ID to sign in with, instead of the built-in one.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

@@ -90,3 +90,7 @@ The cost difference between A and B is negligible at Jev's price, and B gives up
 2. [ ] Write `scoring.ts` with starting weights from the MVP and tests for bands and gating.
 3. [ ] Implement `apps/api/src/jev/client.ts` and `mock.ts`.
 4. [ ] Build a first synthetic eval set covering urgency levels, reply requests, newsletters and prompt-injection attempts.
+
+## Amendment (2026-12-10)
+
+Question set v2 adds `review_requested`. Because no live Jev key is available, v2 was evaluated against the mock Jev only, an exception to "re-run the eval before changing questions". A live run follows once a key exists. See the eval exception in [ADR-0006](0006-mcp-server-and-claude-plugin.md).
