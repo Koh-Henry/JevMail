@@ -84,6 +84,21 @@ describe('eval report', () => {
     expect(markdown).not.toMatch(/@example\.(com|org|net)/);
   });
 
+  it('marks usage as estimated when TypeSafe leaves out a token count', async () => {
+    const mock = createMockAnswerer();
+    const unreported: JevAnswerer = {
+      mode: 'live',
+      tokensEstimated: false,
+      async answer(state) {
+        return { ...(await mock.answer(state)), inputTokensEstimated: true };
+      },
+    };
+    const { run, report, markdown } = await reportFor(unreported);
+    expect(run.someTokensEstimated).toBe(true);
+    expect(report.usage.estimated).toBe(true);
+    expect(markdown).toContain(`${report.usage.inputTokens} (estimated)`);
+  });
+
   it('records failures without their error messages', async () => {
     const failing: JevAnswerer = {
       mode: 'live',
