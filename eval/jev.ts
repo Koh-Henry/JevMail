@@ -10,6 +10,8 @@ export type JevResult = {
   model: string;
   answers: JevAnswers;
   inputTokens: number;
+  /** True when TypeSafe reported no token count, so inputTokens is a local estimate. */
+  inputTokensEstimated?: boolean;
 };
 
 export type JevAnswerer = {
@@ -45,13 +47,15 @@ export function createLiveAnswerer(options: {
     async answer(state) {
       const response = await client.systemOne({
         // JevState is plain JSON; the interface just lacks an index signature.
-        state: state as unknown as EntryType,
+        state: state as unknown as NonNullable<EntryType>,
         questions: JEV_QUESTIONS,
       });
       const { urgency, importance, needs_reply, review_requested, email_type } = response.answers;
+      const reportedTokens = response.usage.input_tokens;
       return {
         model: response.model,
-        inputTokens: response.usage.input_tokens,
+        inputTokens: reportedTokens ?? estimateTokens(state),
+        inputTokensEstimated: reportedTokens == null,
         answers: {
           urgency: { score: urgency.score, confidence: urgency.confidence },
           importance: { score: importance.score, confidence: importance.confidence },

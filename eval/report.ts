@@ -106,7 +106,7 @@ export function buildReport(input: ReportInput): EvalReport {
     failures: run.failures,
     usage: {
       inputTokens: run.inputTokens,
-      estimated: input.tokensEstimated,
+      estimated: input.tokensEstimated || run.someTokensEstimated,
       estimatedCostUsd: (run.inputTokens / 1_000_000) * USD_PER_MILLION_INPUT_TOKENS,
     },
     durationMs: input.durationMs,

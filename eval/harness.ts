@@ -13,6 +13,8 @@ export type EvaluationRun = {
   /** Every model version that answered, in first-seen order. */
   models: string[];
   inputTokens: number;
+  /** True when at least one answer's token count was estimated locally. */
+  someTokensEstimated: boolean;
 };
 
 /** The labels as perfectly confident Jev answers, to test weights and bands on their own. */
@@ -41,6 +43,7 @@ export async function evaluate(
   const outcomes: Array<ScoredExample | Failure | undefined> = new Array(examples.length);
   const models: string[] = [];
   let inputTokens = 0;
+  let someTokensEstimated = false;
   let next = 0;
 
   async function worker() {
@@ -54,6 +57,7 @@ export async function evaluate(
         const result = await answerer.answer(buildJevState(example.message, ctx));
         if (!models.includes(result.model)) models.push(result.model);
         inputTokens += result.inputTokens;
+        if (result.inputTokensEstimated) someTokensEstimated = true;
         outcomes[index] = {
           id: example.id,
           tags: example.tags,
@@ -80,5 +84,5 @@ export async function evaluate(
     if ('error' in outcome) failures.push(outcome);
     else scored.push(outcome);
   }
-  return { scored, failures, models, inputTokens };
+  return { scored, failures, models, inputTokens, someTokensEstimated };
 }
