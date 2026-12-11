@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { StatusOutputSchema, TriageInboxOutputSchema } from '#contracts';
-import { createMockJev } from '#jev';
+import { createMockJev, type JevClient } from '#jev';
 import { createDemoMailbox, type MailboxProvider } from '#mailbox';
 import { SignInError } from '../src/auth/microsoft.ts';
 import { TRIAGE_ROUTINE } from '../src/routine.ts';
@@ -32,6 +32,56 @@ describe('MCP server', () => {
     expect(text.startsWith(`Checked ${output.checked} messages. Ranked by Jev (jev-mock).`)).toBe(
       true,
     );
+  });
+
+  describe('first line', () => {
+    const unauthorized = Object.assign(new Error('unauthorized'), { status: 401 });
+    const overloaded = Object.assign(new Error('overloaded'), { status: 529 });
+    const mock = createMockJev();
+
+    async function firstLineWith(jev: JevClient): Promise<string> {
+      const client = await connect(makeDeps({ jev, keySource: 'env' }));
+      const result = await client.callTool({ name: 'triage_inbox', arguments: {} });
+      return textOf(result).split('\n\n')[0] as string;
+    }
+
+    /** Jev fails for the messages with these ids and answers the rest. */
+    function failingFor(ids: readonly string[], error: Error): JevClient {
+      return {
+        evaluate: async (state) => {
+          const inbox = await createDemoMailbox(NOW).listInbox(25);
+          const ranked = inbox.find((m) => m.subject === state.email.subject);
+          if (ranked && ids.includes(ranked.id)) throw error;
+          return mock.evaluate(state);
+        },
+      };
+    }
+
+    it('says TypeSafe rejected the key', async () => {
+      expect(await firstLineWith(failingFor(['demo-msg-01'], unauthorized))).toBe(
+        "Checked 10 messages. Ranked by JevMail's rules because TypeSafe rejected the key. Judge priority from the previews.",
+      );
+    });
+
+    it("says Jev didn't respond", async () => {
+      const all = (await createDemoMailbox(NOW).listInbox(25)).map((m) => m.id);
+      expect(await firstLineWith(failingFor(all, overloaded))).toBe(
+        "Checked 10 messages. Ranked by JevMail's rules because Jev didn't respond. Judge priority from the previews.",
+      );
+    });
+
+    it("says which messages JevMail's rules ranked in a Jev result", async () => {
+      expect(await firstLineWith(failingFor(['demo-msg-03'], overloaded))).toBe(
+        "Checked 10 messages. Ranked by Jev (jev-mock). 1 of them was ranked by JevMail's rules because Jev didn't answer; judge it from its preview.",
+      );
+      expect(await firstLineWith(failingFor(['demo-msg-03', 'demo-msg-05'], overloaded))).toBe(
+        "Checked 10 messages. Ranked by Jev (jev-mock). 2 of them were ranked by JevMail's rules because Jev didn't answer; judge those from their previews.",
+      );
+    });
+
+    it('stays plain when Jev ranked every message', async () => {
+      expect(await firstLineWith(mock)).toBe('Checked 10 messages. Ranked by Jev (jev-mock).');
+    });
   });
 
   it('decides a personal account after the first sign-in reaches the mailbox', async () => {

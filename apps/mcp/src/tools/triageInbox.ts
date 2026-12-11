@@ -12,7 +12,13 @@ import { toolFailure } from './errors.ts';
 function firstLine(output: TriageInboxOutput, fallbackModel: string): string {
   const checked = `Checked ${output.checked} messages.`;
   if (output.rankedBy === 'jev') {
-    return `${checked} Ranked by Jev (${output.model ?? fallbackModel}).`;
+    const jev = `${checked} Ranked by Jev (${output.model ?? fallbackModel}).`;
+    // Never let the headline claim Jev ranked a message that JevMail's rules ranked.
+    const byRules = output.messages.filter((m) => m.rankedBy === 'rules').length;
+    if (byRules === 0) return jev;
+    return byRules === 1
+      ? `${jev} 1 of them was ranked by JevMail's rules because Jev didn't answer; judge it from its preview.`
+      : `${jev} ${byRules} of them were ranked by JevMail's rules because Jev didn't answer; judge those from their previews.`;
   }
   const because =
     output.rulesReason === 'key_rejected'
