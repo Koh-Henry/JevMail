@@ -1,5 +1,5 @@
 import type { JevClient } from '#jev';
-import { createMockJev, createTypeSafeJev } from '#jev';
+import { createMockJev, createTypeSafeJev, MOCK_MODEL } from '#jev';
 import {
   createDemoMailbox,
   createGraphClient,
@@ -68,6 +68,7 @@ export async function createRuntime(options: RuntimeOptions): Promise<Runtime> {
     return {
       deps: {
         ...common,
+        model: MOCK_MODEL,
         mailbox: async () => mailbox,
         account: async () => ({ username: DEMO_USER_ADDRESS, accountType: 'work_or_school' }),
         jev: createMockJev(),

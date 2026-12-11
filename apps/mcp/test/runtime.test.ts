@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { JevClient } from '#jev';
+import { type JevClient, MOCK_MODEL } from '#jev';
 import { DEMO_USER_ADDRESS } from '#mailbox';
 import { SignInError } from '../src/auth/microsoft.ts';
 import type { SecureStore } from '../src/auth/secureStore.ts';
@@ -44,6 +44,8 @@ describe('createRuntime', () => {
     });
     expect(deps.demo).toBe(true);
     expect(deps.keySource).toBe('demo');
+    // The mock answers in demo mode, so status names it rather than a real Jev model.
+    expect(deps.model).toBe(MOCK_MODEL);
     expect(deps.jev).not.toBeNull();
     expect(await deps.account()).toEqual({
       username: DEMO_USER_ADDRESS,

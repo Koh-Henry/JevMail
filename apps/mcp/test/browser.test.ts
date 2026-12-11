@@ -44,6 +44,26 @@ describe('openSystemBrowser', () => {
     expect(b.fn.mock.calls[0]?.[0]).toBe('xdg-open');
   });
 
+  it('spawns the browser without the TypeSafe key in its environment', async () => {
+    const a = fakeSpawn();
+    await openSystemBrowser(URL_OK, a.spawnFn, 'linux', {
+      DISPLAY: ':0',
+      PATH: '/usr/bin',
+      TYPESAFE_API_KEY: 'ts-secret',
+    });
+    expect(a.fn.mock.calls[0]?.[2]).toMatchObject({ env: { DISPLAY: ':0', PATH: '/usr/bin' } });
+    expect(JSON.stringify(a.fn.mock.calls[0]?.[2])).not.toContain('ts-secret');
+
+    // Windows environment names ignore case.
+    const b = fakeSpawn();
+    await openSystemBrowser(URL_OK, b.spawnFn, 'win32', {
+      SystemRoot: 'C:\\Windows',
+      TypeSafe_Api_Key: 'ts-secret',
+    });
+    expect(b.fn.mock.calls[0]?.[2]).toMatchObject({ env: { SystemRoot: 'C:\\Windows' } });
+    expect(JSON.stringify(b.fn.mock.calls[0]?.[2])).not.toContain('ts-secret');
+  });
+
   it('rejects when the process cannot start', async () => {
     const child = new EventEmitter();
     const spawnFn = (() => {

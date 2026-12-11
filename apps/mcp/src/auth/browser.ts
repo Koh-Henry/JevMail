@@ -1,6 +1,13 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 
+/** The browser gets the server's environment minus the TypeSafe key (any case, for Windows). */
+function browserEnv(env: Record<string, string | undefined>): Record<string, string | undefined> {
+  return Object.fromEntries(
+    Object.entries(env).filter(([name]) => name.toUpperCase() !== 'TYPESAFE_API_KEY'),
+  );
+}
+
 /** Opens a Microsoft sign-in URL in the system browser. Never uses a shell. */
 export function openSystemBrowser(
   url: string,
@@ -43,6 +50,7 @@ export function openSystemBrowser(
         detached: true,
         stdio: 'ignore',
         shell: false,
+        env: browserEnv(env),
       });
       child.once('error', reject);
       child.once('spawn', () => {
