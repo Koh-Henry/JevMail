@@ -1,4 +1,9 @@
-import type { AccountInfo, AuthenticationResult } from '@azure/msal-node';
+import type {
+  AccountInfo,
+  AuthenticationResult,
+  DeviceCodeRequest,
+  SilentFlowRequest,
+} from '@azure/msal-node';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createMicrosoftAuth,
@@ -92,17 +97,6 @@ describe('getToken', () => {
     expect(error.message).toContain('timed out');
   });
 
-  it('reports no_browser when opening the browser fails', async () => {
-    const app = fakeApp();
-    const auth = createMicrosoftAuth({
-      app,
-      openBrowser: async () => {
-        throw new Error('nope');
-      },
-    });
-    await expect(auth.getToken(MAIL_SCOPES)).rejects.toMatchObject({ code: 'no_browser' });
-  });
-
   it('maps AADSTS65001 to consent_required', async () => {
     const app = fakeApp({
       acquireTokenInteractive: async () => {
@@ -121,6 +115,165 @@ describe('getToken', () => {
     });
     const auth = createMicrosoftAuth({ app, openBrowser });
     await expect(auth.getToken(MAIL_SCOPES)).rejects.toMatchObject({ code: 'cancelled' });
+  });
+});
+
+describe('sign-in when no browser can open', () => {
+  const CODE_TEXT =
+    'To sign in, use a web browser to open the page https://microsoft.com/devicelogin and enter the code ABC123 to authenticate.';
+  const CODE_MESSAGE = `Microsoft sign-in is needed. ${CODE_TEXT} Then ask again.`;
+  const NO_BROWSER_MESSAGE =
+    "JevMail couldn't open a browser or start sign-in with a code. Check your internet connection and try again.";
+  const noBrowser = async () => {
+    throw new Error('No display is available to open a browser.');
+  };
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  /** Cached accounts need interaction (except one a code sign-in added); each code flow waits for the test. */
+  function headlessApp(initial: AccountInfo[] = []) {
+    const accounts = [...initial];
+    const flows: {
+      request: DeviceCodeRequest;
+      finish(tenantId?: string): void;
+      fail(e: unknown): void;
+    }[] = [];
+    const app = fakeApp({
+      getAllAccounts: vi.fn(async () => [...accounts]),
+      removeAccount: vi.fn(async (a: AccountInfo) => {
+        accounts.splice(accounts.indexOf(a), 1);
+      }),
+      acquireTokenSilent: vi.fn(async (req: SilentFlowRequest) => {
+        if (initial.includes(req.account)) {
+          throw Object.assign(new Error('x'), { name: 'InteractionRequiredAuthError' });
+        }
+        return result('silent');
+      }),
+      acquireTokenByDeviceCode: vi.fn(
+        (request: DeviceCodeRequest) =>
+          new Promise<AuthenticationResult | null>((resolve, reject) => {
+            request.deviceCodeCallback({ message: CODE_TEXT } as never);
+            flows.push({
+              request,
+              finish: (tenantId = 'B') => {
+                const signedIn = result('device', tenantId);
+                accounts.push(signedIn.account as AccountInfo);
+                resolve(signedIn);
+              },
+              fail: reject,
+            });
+          }),
+      ),
+    });
+    return { app, flows, accounts };
+  }
+
+  it('starts a code sign-in for the same scopes and returns its instructions', async () => {
+    const { app } = headlessApp();
+    const auth = createMicrosoftAuth({ app, openBrowser: noBrowser });
+    const error = await auth.getToken(MAIL_SCOPES).catch((e) => e);
+    expect(error).toBeInstanceOf(SignInError);
+    expect(error.code).toBe('device_code');
+    expect(error.message).toBe(CODE_MESSAGE);
+    expect(app.acquireTokenByDeviceCode).toHaveBeenCalledTimes(1);
+    expect(app.acquireTokenByDeviceCode.mock.calls[0]?.[0].scopes).toEqual([...MAIL_SCOPES]);
+  });
+
+  it('gives concurrent callers the same code from one flow', async () => {
+    const { app } = headlessApp();
+    const auth = createMicrosoftAuth({ app, openBrowser: noBrowser });
+    const settled = await Promise.allSettled([
+      auth.getToken(MAIL_SCOPES),
+      auth.getToken(MAIL_SCOPES),
+      auth.getToken(['User.Read']),
+    ]);
+    for (const s of settled) {
+      expect(s.status).toBe('rejected');
+      expect((s as PromiseRejectedResult).reason).toMatchObject({
+        code: 'device_code',
+        message: CODE_MESSAGE,
+      });
+    }
+    expect(app.acquireTokenInteractive).toHaveBeenCalledTimes(1);
+    expect(app.acquireTokenByDeviceCode).toHaveBeenCalledTimes(1);
+  });
+
+  it('repeats the pending code to every later call that needs sign-in', async () => {
+    const { app } = headlessApp();
+    const auth = createMicrosoftAuth({ app, openBrowser: noBrowser });
+    await auth.getToken(MAIL_SCOPES).catch(() => {});
+    for (const later of [
+      () => auth.getToken(MAIL_SCOPES),
+      () => auth.getToken(SETTINGS_SCOPES),
+      () => auth.signIn(),
+    ]) {
+      await expect(later()).rejects.toMatchObject({ code: 'device_code', message: CODE_MESSAGE });
+    }
+    expect(app.acquireTokenInteractive).toHaveBeenCalledTimes(1);
+    expect(app.acquireTokenByDeviceCode).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps only the account signed in with the code, then answers silently', async () => {
+    const { app, flows, accounts } = headlessApp([account('A')]);
+    const auth = createMicrosoftAuth({ app, openBrowser: noBrowser });
+    await expect(auth.getToken(MAIL_SCOPES)).rejects.toMatchObject({ code: 'device_code' });
+    flows[0]?.finish('B');
+    await flush();
+    expect(accounts.map((a) => a.homeAccountId)).toEqual(['B']);
+    expect(await auth.getToken(MAIL_SCOPES)).toBe('silent');
+    expect(app.acquireTokenInteractive).toHaveBeenCalledTimes(1);
+    expect(app.acquireTokenByDeviceCode).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts over after the code expires or fails', async () => {
+    const { app, flows } = headlessApp();
+    const auth = createMicrosoftAuth({ app, openBrowser: noBrowser });
+    await auth.getToken(MAIL_SCOPES).catch(() => {});
+    flows[0]?.fail(Object.assign(new Error('expired'), { errorCode: 'expired_token' }));
+    await flush();
+    await expect(auth.getToken(MAIL_SCOPES)).rejects.toMatchObject({ code: 'device_code' });
+    expect(app.acquireTokenInteractive).toHaveBeenCalledTimes(2);
+    expect(app.acquireTokenByDeviceCode).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports no_browser when the code flow fails before showing a code', async () => {
+    const app = fakeApp({
+      acquireTokenByDeviceCode: vi.fn(async () => {
+        throw new Error('offline');
+      }),
+    });
+    const auth = createMicrosoftAuth({ app, openBrowser: noBrowser });
+    const error = await auth.getToken(MAIL_SCOPES).catch((e) => e);
+    expect(error).toMatchObject({ code: 'no_browser', message: NO_BROWSER_MESSAGE });
+    await expect(auth.getToken(MAIL_SCOPES)).rejects.toMatchObject({ code: 'no_browser' });
+    expect(app.acquireTokenByDeviceCode).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports no_browser when the code flow throws before it starts', async () => {
+    const app = fakeApp({
+      acquireTokenByDeviceCode: vi.fn(() => {
+        throw new Error('bad config');
+      }),
+    });
+    const auth = createMicrosoftAuth({ app, openBrowser: noBrowser });
+    await expect(auth.getToken(MAIL_SCOPES)).rejects.toMatchObject({ code: 'no_browser' });
+  });
+
+  it('reports no_browser and cancels the flow when no code arrives in time', async () => {
+    const requests: DeviceCodeRequest[] = [];
+    const app = fakeApp({
+      acquireTokenByDeviceCode: vi.fn((request: DeviceCodeRequest) => {
+        requests.push(request);
+        return new Promise<AuthenticationResult | null>(() => {});
+      }),
+    });
+    const auth = createMicrosoftAuth({ app, openBrowser: noBrowser, deviceCodeStartMs: 20 });
+    const error = await auth.getToken(MAIL_SCOPES).catch((e) => e);
+    expect(error).toMatchObject({ code: 'no_browser', message: NO_BROWSER_MESSAGE });
+    expect(requests[0]?.cancel).toBe(true);
+    // A code that arrives after giving up is never shown; the next call starts over.
+    requests[0]?.deviceCodeCallback({ message: 'late' } as never);
+    await auth.getToken(MAIL_SCOPES).catch(() => {});
+    expect(app.acquireTokenByDeviceCode).toHaveBeenCalledTimes(2);
   });
 });
 

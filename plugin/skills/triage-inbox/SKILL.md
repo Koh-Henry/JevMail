@@ -18,5 +18,5 @@ Go through my Outlook inbox with JevMail:
 ## Notes
 
 - JevMail never sends mail; drafts wait in Outlook's Drafts folder.
-- If a tool says Microsoft sign-in is needed, tell the user a browser window opened (or which terminal command to run) and wait.
+- If a tool says Microsoft sign-in is needed and gives a link and a code, show both to the user exactly as given. Once they say they have signed in, call the tool again.
 - If JevMail's rules ranked the inbox, mention that adding a TypeSafe key in the plugin settings, or with "npx jevmail set-key", turns on Jev ranking.

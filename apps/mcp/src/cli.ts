@@ -1,7 +1,7 @@
 import os from 'node:os';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { JEVMAIL_PUBLIC_CLIENT_ID } from './auth/clientId.ts';
-import { SignInError } from './auth/microsoft.ts';
+import { type AccountSummary, SignInError } from './auth/microsoft.ts';
 import { loadMcpConfig } from './config.ts';
 import type { ServerDeps } from './deps.ts';
 import { defaultDataDir } from './paths.ts';
@@ -85,18 +85,33 @@ export async function runCli(
       await (overrides.serve ?? serveStdio)(deps);
       return 0;
     case 'sign-in': {
+      let account: AccountSummary;
       try {
-        const account = await auth.signIn(
+        account = await auth.signIn(
           rest.includes('--device-code')
             ? { deviceCode: (message) => io.stdout(`${message}\n`) }
             : undefined,
         );
-        io.stdout(`Signed in as ${account.username}.\n`);
-        return 0;
       } catch (error) {
+        if (error instanceof SignInError && error.code === 'device_code') {
+          // That code sign-in would end with this command, so point to the one that waits for it.
+          io.stderr(
+            'JevMail couldn\'t open a browser. Run "npx jevmail sign-in --device-code" to sign in with a code.\n',
+          );
+          return 1;
+        }
         io.stderr(`${error instanceof SignInError ? error.message : 'Sign-in failed.'}\n`);
         return 1;
       }
+      if (!store) {
+        // The token cache lives in this process only, so the AI app's server never sees it.
+        io.stderr(
+          `Signed in as ${account.username}, but this computer has no secure storage, so the sign-in ends when this command does. Ask your AI app to use JevMail instead; it will show you a sign-in code.\n`,
+        );
+        return 1;
+      }
+      io.stdout(`Signed in as ${account.username}.\n`);
+      return 0;
     }
     case 'sign-out': {
       try {

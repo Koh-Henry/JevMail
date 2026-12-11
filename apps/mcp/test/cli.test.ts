@@ -132,8 +132,40 @@ describe('runCli', () => {
     const auth = {
       signIn: async () => ({ username: 'you@example.org', accountType: 'work_or_school' as const }),
     };
-    expect(await runCli(['sign-in'], h.io, { createRuntime: runtime({ auth }) })).toBe(0);
+    const { store } = memoryStore();
+    expect(await runCli(['sign-in'], h.io, { createRuntime: runtime({ auth, store }) })).toBe(0);
     expect(h.out.join('')).toContain('Signed in as you@example.org.');
+  });
+
+  it('sign-in without secure storage says the sign-in ends with the command', async () => {
+    for (const argv of [['sign-in'], ['sign-in', '--device-code']]) {
+      const h = harness();
+      const auth = {
+        signIn: async () => ({ username: 'you@example.org', accountType: 'personal' as const }),
+      };
+      expect(await runCli(argv, h.io, { createRuntime: runtime({ auth, store: null }) })).toBe(1);
+      expect(h.err.join('')).toBe(
+        'Signed in as you@example.org, but this computer has no secure storage, so the sign-in ends when this command does. Ask your AI app to use JevMail instead; it will show you a sign-in code.\n',
+      );
+      expect(h.out.join('')).not.toContain('Signed in as');
+    }
+  });
+
+  it('sign-in points to --device-code when no browser can open', async () => {
+    const h = harness();
+    const auth = {
+      signIn: async () => {
+        throw new SignInError(
+          'device_code',
+          'Microsoft sign-in is needed. Open the page and enter ABC. Then ask again.',
+        );
+      },
+    };
+    const { store } = memoryStore();
+    expect(await runCli(['sign-in'], h.io, { createRuntime: runtime({ auth, store }) })).toBe(1);
+    expect(h.err.join('')).toBe(
+      'JevMail couldn\'t open a browser. Run "npx jevmail sign-in --device-code" to sign in with a code.\n',
+    );
   });
 
   it('sign-in --device-code relays the message to stdout', async () => {
@@ -144,8 +176,9 @@ describe('runCli', () => {
         return { username: 'you@example.org', accountType: 'work_or_school' as const };
       },
     };
+    const { store } = memoryStore();
     expect(
-      await runCli(['sign-in', '--device-code'], h.io, { createRuntime: runtime({ auth }) }),
+      await runCli(['sign-in', '--device-code'], h.io, { createRuntime: runtime({ auth, store }) }),
     ).toBe(0);
     expect(h.out.join('')).toContain('Go to the page and enter ABC.');
   });

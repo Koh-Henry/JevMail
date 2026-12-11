@@ -13,10 +13,13 @@ export const MAIL_SCOPES = ['Mail.ReadWrite', 'User.Read'] as const;
 export const SETTINGS_SCOPES = ['MailboxSettings.ReadWrite'] as const;
 export const PERSONAL_TENANT_ID = '9188040d-6c67-4c5b-b112-36a304b66dad';
 export const SIGN_IN_TIMEOUT_MS = 180_000;
+/** How long to wait for Microsoft to issue a sign-in code when no browser can open. */
+export const DEVICE_CODE_START_MS = 30_000;
 
 export type SignInErrorCode =
   | 'timed_out'
   | 'no_browser'
+  | 'device_code'
   | 'cancelled'
   | 'consent_required'
   | 'failed'
@@ -26,7 +29,9 @@ const MESSAGES: Record<SignInErrorCode, string> = {
   timed_out:
     'Microsoft sign-in timed out. Ask again to retry, or run "npx jevmail sign-in" in a terminal.',
   no_browser:
-    'JevMail could not open a browser for Microsoft sign-in. Run "npx jevmail sign-in --device-code" in a terminal, then try again.',
+    "JevMail couldn't open a browser or start sign-in with a code. Check your internet connection and try again.",
+  // Always replaced by Microsoft's own instructions (see deviceCodeError).
+  device_code: 'Microsoft sign-in is needed. Then ask again.',
   cancelled: 'Microsoft sign-in was cancelled.',
   consent_required:
     'Your organization needs to approve JevMail before you can sign in. See "For IT admins" in the JevMail user guide.',
@@ -37,8 +42,8 @@ const MESSAGES: Record<SignInErrorCode, string> = {
 
 export class SignInError extends Error {
   readonly code: SignInErrorCode;
-  constructor(code: SignInErrorCode) {
-    super(MESSAGES[code]);
+  constructor(code: SignInErrorCode, message?: string) {
+    super(message ?? MESSAGES[code]);
     this.name = 'SignInError';
     this.code = code;
   }
@@ -99,9 +104,16 @@ function summarize(account: AccountInfo): AccountSummary {
   };
 }
 
-function mapError(error: unknown, browserFailed: boolean): SignInError {
+/** Microsoft's device-code text names the sign-in page and the code; it is not mail content. */
+function deviceCodeError(instructions: string): SignInError {
+  return new SignInError(
+    'device_code',
+    `Microsoft sign-in is needed. ${instructions} Then ask again.`,
+  );
+}
+
+function mapError(error: unknown): SignInError {
   if (error instanceof SignInError) return error;
-  if (browserFailed) return new SignInError('no_browser');
   const e = error as { errorCode?: unknown; name?: unknown; message?: unknown } | null;
   const code = typeof e?.errorCode === 'string' ? e.errorCode : '';
   const name = typeof e?.name === 'string' ? e.name : '';
@@ -119,14 +131,72 @@ function mapError(error: unknown, browserFailed: boolean): SignInError {
   return new SignInError('failed');
 }
 
+/**
+ * The sign-in in progress, shared by every caller that needs one. A browser sign-in covers
+ * its scopes; a code sign-in waits for the user on another device, and every call that needs
+ * sign-in meanwhile gets the same instructions instead of starting another.
+ */
+type Inflight =
+  | { kind: 'browser'; scopes: readonly string[]; promise: Promise<AuthenticationResult> }
+  | { kind: 'device_code'; error: SignInError };
+
 export function createMicrosoftAuth(options: {
   app: TokenApp;
   openBrowser: (url: string) => Promise<void>;
   timeoutMs?: number;
+  deviceCodeStartMs?: number;
 }): MicrosoftAuth {
   const { app, openBrowser } = options;
   const timeoutMs = options.timeoutMs ?? SIGN_IN_TIMEOUT_MS;
-  let inflight: { scopes: readonly string[]; promise: Promise<AuthenticationResult> } | null = null;
+  const deviceCodeStartMs = options.deviceCodeStartMs ?? DEVICE_CODE_START_MS;
+  let inflight: Inflight | null = null;
+
+  /**
+   * Starts a device-code sign-in for these scopes and resolves with the error to show:
+   * Microsoft's instructions once it gives a code, or no_browser if no code comes in time.
+   * The flow then keeps waiting in the background for the user to enter the code.
+   */
+  async function startDeviceCode(scopes: readonly string[]): Promise<SignInError> {
+    let showCode: (instructions: string) => void = () => {};
+    const shown = new Promise<string>((resolve) => {
+      showCode = resolve;
+    });
+    const request: DeviceCodeRequest = {
+      scopes: [...scopes],
+      deviceCodeCallback: (response) => showCode(response.message),
+    };
+    let flow: Promise<AuthenticationResult | null>;
+    try {
+      flow = app.acquireTokenByDeviceCode(request);
+    } catch {
+      return new SignInError('no_browser');
+    }
+    const ended = flow.then(
+      () => null,
+      () => null,
+    );
+    let timer: NodeJS.Timeout | undefined;
+    const gaveUp = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), deviceCodeStartMs);
+      timer.unref();
+    });
+    const instructions = await Promise.race([shown, ended, gaveUp]);
+    clearTimeout(timer);
+    if (instructions === null) {
+      request.cancel = true;
+      return new SignInError('no_browser');
+    }
+    const entry: Inflight = { kind: 'device_code', error: deviceCodeError(instructions) };
+    inflight = entry;
+    const clear = () => {
+      if (inflight === entry) inflight = null;
+    };
+    flow
+      .then((signedIn) => (signedIn ? keepOnly(signedIn) : undefined))
+      .catch(() => {})
+      .finally(clear);
+    return entry.error;
+  }
 
   function interactive(scopes: readonly string[]): Promise<AuthenticationResult> {
     let browserFailed = false;
@@ -151,17 +221,20 @@ export function createMicrosoftAuth(options: {
         timer = setTimeout(() => reject(new SignInError('timed_out')), timeoutMs);
         timer.unref();
       });
+      let signedIn: AuthenticationResult;
       try {
-        const signedIn = await Promise.race([signIn, timeout]);
-        await keepOnly(signedIn);
-        return signedIn;
+        signedIn = await Promise.race([signIn, timeout]);
       } catch (error) {
-        throw mapError(error, browserFailed);
-      } finally {
         clearTimeout(timer);
+        // No browser (e.g. over SSH): sign in with a code shown in the tool result instead.
+        if (browserFailed) throw await startDeviceCode(scopes);
+        throw mapError(error);
       }
+      clearTimeout(timer);
+      await keepOnly(signedIn);
+      return signedIn;
     })();
-    const entry = { scopes: [...scopes], promise: attempt };
+    const entry: Inflight = { kind: 'browser', scopes: [...scopes], promise: attempt };
     inflight = entry;
     const clear = () => {
       if (inflight === entry) inflight = null;
@@ -186,6 +259,7 @@ export function createMicrosoftAuth(options: {
   async function interactiveFor(scopes: readonly string[]): Promise<AuthenticationResult | null> {
     const current = inflight;
     if (!current) return interactive(scopes);
+    if (current.kind === 'device_code') throw current.error;
     if (scopes.every((scope) => current.scopes.includes(scope))) return current.promise;
     await current.promise.catch(() => {});
     return null;
@@ -225,7 +299,7 @@ export function createMicrosoftAuth(options: {
             deviceCodeCallback: (response) => deviceCode(response.message),
           });
         } catch (error) {
-          throw mapError(error, false);
+          throw mapError(error);
         }
         if (result) await keepOnly(result);
       } else {

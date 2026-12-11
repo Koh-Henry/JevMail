@@ -80,6 +80,21 @@ describe('MCP server', () => {
     expect(textOf(result)).toBe(new SignInError('no_browser').message);
   });
 
+  it('passes a sign-in code message through unchanged', async () => {
+    const message =
+      'Microsoft sign-in is needed. To sign in, open https://microsoft.com/devicelogin and enter the code ABC123. Then ask again.';
+    const client = await connect(
+      makeDeps({
+        mailbox: async () => {
+          throw new SignInError('device_code', message);
+        },
+      }),
+    );
+    const result = await client.callTool({ name: 'triage_inbox', arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toBe(message);
+  });
+
   it('hides unexpected error details', async () => {
     const client = await connect(
       makeDeps({
