@@ -112,20 +112,32 @@ function deviceCodeError(instructions: string): SignInError {
   );
 }
 
+/** Admin consent required (65001) or not granted by policy (90094, 90095). */
+const ADMIN_CONSENT_ERRORS = ['AADSTS65001', 'AADSTS90094', 'AADSTS90095'] as const;
+
 function mapError(error: unknown): SignInError {
   if (error instanceof SignInError) return error;
-  const e = error as { errorCode?: unknown; name?: unknown; message?: unknown } | null;
-  const code = typeof e?.errorCode === 'string' ? e.errorCode : '';
-  const name = typeof e?.name === 'string' ? e.name : '';
-  const message = typeof e?.message === 'string' ? e.message : '';
+  const e = error as {
+    errorCode?: unknown;
+    errorMessage?: unknown;
+    subError?: unknown;
+    name?: unknown;
+    message?: unknown;
+  } | null;
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+  const code = text(e?.errorCode);
+  const name = text(e?.name);
+  const message = text(e?.message);
+  // "Need admin approval" also comes back as access_denied, so check it before cancelled.
+  // AADSTS65004 (the user declined) stays cancelled.
+  const details = `${code} ${message} ${text(e?.errorMessage)} ${text(e?.subError)}`;
+  if (ADMIN_CONSENT_ERRORS.some((aadsts) => details.includes(aadsts))) {
+    return new SignInError('consent_required');
+  }
   if (code === 'user_cancelled' || code === 'access_denied' || name === 'user_cancelled') {
     return new SignInError('cancelled');
   }
-  if (
-    message.includes('AADSTS65001') ||
-    message.includes('consent_required') ||
-    code === 'consent_required'
-  ) {
+  if (message.includes('consent_required') || code === 'consent_required') {
     return new SignInError('consent_required');
   }
   return new SignInError('failed');

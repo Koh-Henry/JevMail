@@ -4,6 +4,7 @@ import type {
   DeviceCodeRequest,
   SilentFlowRequest,
 } from '@azure/msal-node';
+import { ServerError } from '@azure/msal-node';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createMicrosoftAuth,
@@ -105,6 +106,35 @@ describe('getToken', () => {
     });
     const auth = createMicrosoftAuth({ app, openBrowser });
     await expect(auth.getToken(MAIL_SCOPES)).rejects.toMatchObject({ code: 'consent_required' });
+  });
+
+  // Loopback errors arrive as ServerError(error, correlationId, error_description).
+  it.each([
+    'AADSTS65001: The user or administrator has not consented to use the application.',
+    'AADSTS90094: An administrator of Contoso has set a policy that prevents you from granting JevMail the permissions it is requesting.',
+    'AADSTS90095: An administrator of Contoso has set a policy that prevents you from granting JevMail the permissions it is requesting.',
+  ])('maps an access_denied admin-approval error to consent_required (%s)', async (description) => {
+    const app = fakeApp({
+      acquireTokenInteractive: async () => {
+        throw new ServerError('access_denied', 'corr-1', description);
+      },
+    });
+    const auth = createMicrosoftAuth({ app, openBrowser });
+    await expect(auth.getToken(MAIL_SCOPES)).rejects.toMatchObject({ code: 'consent_required' });
+  });
+
+  it('keeps a declined consent (AADSTS65004) as cancelled', async () => {
+    const app = fakeApp({
+      acquireTokenInteractive: async () => {
+        throw new ServerError(
+          'access_denied',
+          'corr-1',
+          'AADSTS65004: User declined to consent to access the app.',
+        );
+      },
+    });
+    const auth = createMicrosoftAuth({ app, openBrowser });
+    await expect(auth.getToken(MAIL_SCOPES)).rejects.toMatchObject({ code: 'cancelled' });
   });
 
   it.each(['user_cancelled', 'access_denied'])('maps %s to cancelled', async (errorCode) => {
