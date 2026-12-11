@@ -67,6 +67,26 @@ describe('TriagedMessageSchema', () => {
     });
     expect(result.success).toBe(true);
   });
+
+  it('accepts a null reply state for a rules-ranked message', () => {
+    const result = TriagedMessageSchema.safeParse({
+      messageId: 'm',
+      subject: 'Hello',
+      senderName: 'Dana',
+      senderAddress: 'dana@contoso.com',
+      senderRelationship: 'external',
+      receivedAt: '2026-10-13T09:30:00+10:00',
+      priority: 'P3',
+      replyState: null,
+      alreadyReplied: false,
+      action: null,
+      jevUnsure: false,
+      rankedBy: 'rules',
+      labels: [],
+      preview: 'Hi there',
+    });
+    expect(result.success).toBe(true);
+  });
 });
 
 describe('TriageInboxInputSchema', () => {

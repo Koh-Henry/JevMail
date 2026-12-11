@@ -26,7 +26,7 @@ function firstLine(output: TriageInboxOutput, fallbackModel: string): string {
       : output.rulesReason === 'jev_unavailable'
         ? "because Jev didn't respond"
         : 'because no TypeSafe key is set';
-  return `${checked} Ranked by JevMail's rules ${because}. Judge priority from the previews.`;
+  return `${checked} Ranked by JevMail's rules ${because}. Judge each message's priority, and whether it needs a reply, from its preview.`;
 }
 
 export function registerTriageInbox(server: McpServer, deps: ServerDeps): void {
@@ -35,7 +35,7 @@ export function registerTriageInbox(server: McpServer, deps: ServerDeps): void {
     {
       title: 'Triage inbox',
       description:
-        'Reads the latest Outlook Inbox messages and ranks them P1–P4 with a suggested action (review, reply, task, read, none). Changes nothing in the mailbox.',
+        "Reads the latest Outlook Inbox messages and ranks them P1–P4. Messages Jev ranked carry a reply state and a suggested action (review, reply, task, read, none). Messages JevMail's rules ranked carry their preview instead, with no reply state or action: judge those from the preview. Changes nothing in the mailbox.",
       inputSchema: TriageInboxInputSchema.shape,
       outputSchema: TriageInboxOutputSchema.shape,
       annotations: { readOnlyHint: true, openWorldHint: true },

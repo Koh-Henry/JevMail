@@ -43,7 +43,7 @@ describe('triageInbox', () => {
       expect(m.preview).toBeDefined();
       expect(m.action).toBeNull();
       expect(m.jevUnsure).toBe(false);
-      expect(m.replyState).toBe('none');
+      expect(m.replyState).toBeNull();
     }
   });
 
@@ -63,6 +63,7 @@ describe('triageInbox', () => {
       expect(m.rankedBy).toBe('jev');
       expect('preview' in m).toBe(false);
       expect(m.action).not.toBeNull();
+      expect(m.replyState).not.toBeNull();
       expect(m.labels.every((l) => l.startsWith('Jev'))).toBe(true);
       const idx = order.indexOf(m.priority);
       expect(idx).toBeGreaterThanOrEqual(last);
@@ -134,6 +135,7 @@ describe('triageInbox', () => {
         expect(m.rankedBy).toBe('rules');
         expect(m.preview).toBeDefined();
         expect(m.action).toBeNull();
+        expect(m.replyState).toBeNull();
       } else {
         expect(m.rankedBy).toBe('jev');
         expect('preview' in m).toBe(false);
@@ -162,7 +164,7 @@ describe('triageInbox', () => {
       expect(m.preview).toBeDefined();
       expect(m.action).toBeNull();
       expect(m.jevUnsure).toBe(false);
-      expect(m.replyState).toBe('none');
+      expect(m.replyState).toBeNull();
     }
   });
 

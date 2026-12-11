@@ -30,7 +30,8 @@ export const TriagedMessageSchema = z.object({
   senderRelationship: SenderRelationshipSchema,
   receivedAt: z.iso.datetime({ offset: true }),
   priority: PrioritySchema,
-  replyState: ReplyStateSchema,
+  // Null when JevMail's rules ranked the message: the rules don't judge whether it needs a reply.
+  replyState: ReplyStateSchema.nullable(),
   alreadyReplied: z.boolean(),
   action: SuggestedActionSchema.nullable(),
   jevUnsure: z.boolean(),

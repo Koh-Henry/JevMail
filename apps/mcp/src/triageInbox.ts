@@ -85,7 +85,7 @@ function toMessage(
   }
   return {
     ...common,
-    replyState: 'none',
+    replyState: null,
     action: null,
     jevUnsure: false,
     rankedBy: 'rules',

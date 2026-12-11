@@ -59,14 +59,14 @@ describe('MCP server', () => {
 
     it('says TypeSafe rejected the key', async () => {
       expect(await firstLineWith(failingFor(['demo-msg-01'], unauthorized))).toBe(
-        "Checked 10 messages. Ranked by JevMail's rules because TypeSafe rejected the key. Judge priority from the previews.",
+        "Checked 10 messages. Ranked by JevMail's rules because TypeSafe rejected the key. Judge each message's priority, and whether it needs a reply, from its preview.",
       );
     });
 
     it("says Jev didn't respond", async () => {
       const all = (await createDemoMailbox(NOW).listInbox(25)).map((m) => m.id);
       expect(await firstLineWith(failingFor(all, overloaded))).toBe(
-        "Checked 10 messages. Ranked by JevMail's rules because Jev didn't respond. Judge priority from the previews.",
+        "Checked 10 messages. Ranked by JevMail's rules because Jev didn't respond. Judge each message's priority, and whether it needs a reply, from its preview.",
       );
     });
 
@@ -114,7 +114,9 @@ describe('MCP server', () => {
   it('says rules ranked it when there is no key', async () => {
     const client = await connect(makeDeps({ jev: null, keySource: 'none' }));
     const result = await client.callTool({ name: 'triage_inbox', arguments: {} });
-    expect(textOf(result)).toContain("Ranked by JevMail's rules because no TypeSafe key is set.");
+    expect(textOf(result).split('\n\n')[0]).toBe(
+      "Checked 10 messages. Ranked by JevMail's rules because no TypeSafe key is set. Judge each message's priority, and whether it needs a reply, from its preview.",
+    );
   });
 
   it('maps a sign-in failure to its message', async () => {
@@ -199,6 +201,15 @@ describe('MCP server', () => {
     const client = await connect(makeDeps({ mailbox }));
     await client.callTool({ name: 'jevmail_status', arguments: {} });
     expect(mailbox).not.toHaveBeenCalled();
+  });
+
+  it('has the assistant judge reply need for messages the rules ranked', () => {
+    expect(TRIAGE_ROUTINE).toContain(
+      "\n2. If JevMail's rules ranked a message, judge its priority, and whether it needs a reply, from its preview, and say that you did.\n",
+    );
+    expect(TRIAGE_ROUTINE).toContain(
+      '\n5. For messages whose action is "reply", and messages ranked by JevMail\'s rules that you judged need a reply, P1 and P2 first: read the message, write a reply, show it to me, and save it with create_reply_draft once I agree. Remind me it is a draft that I send myself.\n',
+    );
   });
 
   it('serves the routine prompt', async () => {
